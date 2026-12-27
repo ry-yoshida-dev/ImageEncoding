@@ -12,7 +12,7 @@ The features of one layer, as the arrays its family of models holds. `global_fea
 | `PooledTokenFeatures` | `patch_tokens`, `pooled` (B, D) | `pooled` | Patch tokens |
 | `GlobalOnlyFeatures` | `pooled` (B, D) | `pooled` | Left out by the settings |
 
-`pooled` is a vector the arrays do not hold otherwise: the model's own head, such as the attention pooling of SigLIP, a pooling the settings choose, or a vector scaled to unit length.
+`pooled` is a vector the arrays do not hold otherwise: the model's own head, such as the attention pooling of SigLIP, the average of patch tokens in a layer without a class token, or a vector scaled to unit length.
 
 ## Components
 

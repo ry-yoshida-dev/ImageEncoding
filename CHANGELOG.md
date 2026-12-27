@@ -43,10 +43,16 @@ the API.
   - `ImageFeatures.layers` maps layer numbers to features, and `LayerFeatures` no longer has `layer`.
   - `image-encode` writes `local_feature_map` instead of `local_feature`, in the same shape.
 - **Breaking:** `FeatureExtractor` is part of `ImageModel`, which goes from pixels to the features it is loaded for, and is what
-  PyTorch runs and ONNX exports. `EncoderParameters.load` takes the `features` of the settings. `FeatureLayout.outputs`
+  PyTorch runs and ONNX exports. `EncoderParameters.load` takes the `features` of the settings. `TensorLayout.tensors`
   replaces `FeatureExtraction.outputs`.
-- **Breaking:** exported image encoders return the arrays above, so exports with local features or intermediate layers must be made
-  again.
+- **Breaking:** `FeatureExtraction` is `FeatureSettings`, with `layers`, `is_local_included` and `is_l2_normalized`. How a layer is
+  pooled now follows from the model, so `GlobalPooling`, `global_pooling`, `layer_global_pooling` and `generalized_mean_power`
+  are gone, from the `features` section too: the average of a CNN feature map, the class token of a Vision Transformer, the
+  average of patch tokens in the intermediate layers of SigLIP, and the head of the model, if it has its own, for the last
+  layer. Pool `local_feature` for anything else.
+- **Breaking:** `FeatureOutput` is `ModelTensor`, `FeatureKind` is `TensorKind`, and `to_outputs` and `from_outputs` are
+  `to_model_tensors` and `from_model_tensors`.
+- **Breaking:** exported image encoders record these settings and return these arrays, so every export must be made again.
 
 ## [0.1.0] - 2026-12-27
 

@@ -3,26 +3,26 @@ from dataclasses import dataclass, field
 
 import torch
 
-from ...features import FeatureKind
-from .layer_output import LayerOutput
+from ...features import TensorKind
+from .model_layer import ModelLayer
 
 
 @dataclass(frozen=True, eq=False)
-class ImageModelOutput:
+class LayersAndHeads:
     """
     What the network of any image model yields for a batch of images, before features are taken from it.
 
     Attributes
     ----------
-    last : LayerOutput
+    last : ModelLayer
         Last layer, after the final normalization of the model, if it has one.
-    layers : Sequence[LayerOutput]
+    layers : Sequence[ModelLayer]
         Requested layers, in the order they were requested.
-    heads : Mapping[FeatureKind, torch.Tensor]
-        Vectors only the model itself pools: ``GLOBAL_FEATURE`` for a head that no other pooling equals, and
+    heads : Mapping[TensorKind, torch.Tensor]
+        Vectors only the model itself pools: ``GLOBAL_FEATURE`` for a head of its own, and
         ``EMBEDDING`` for a joint image-text model, unnormalized.
     """
 
-    last: LayerOutput
-    layers: Sequence[LayerOutput]
-    heads: Mapping[FeatureKind, torch.Tensor] = field(default_factory=dict[FeatureKind, torch.Tensor])
+    last: ModelLayer
+    layers: Sequence[ModelLayer]
+    heads: Mapping[TensorKind, torch.Tensor] = field(default_factory=dict[TensorKind, torch.Tensor])

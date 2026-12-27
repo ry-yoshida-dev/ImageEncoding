@@ -3,7 +3,7 @@ from typing import override
 import torch
 from transformers import Siglip2Model, SiglipModel
 
-from ....features import FeatureKind, FeatureLayout
+from ....features import TensorKind, TensorLayout
 from ..transformers_model import TransformersImageModel
 from .embedding_pooling import SiglipEmbeddingPooling
 from .uniform_attention_pooling import UniformAttentionPooling
@@ -18,7 +18,7 @@ class SiglipImageModel(TransformersImageModel):
     def __init__(
         self,
         model: SiglipModel | Siglip2Model,
-        layout: FeatureLayout,
+        layout: TensorLayout,
         *,
         is_layer_normalized: bool,
         embedding_pooling: SiglipEmbeddingPooling,
@@ -28,7 +28,7 @@ class SiglipImageModel(TransformersImageModel):
         ----------
         model : SiglipModel | Siglip2Model
             Loaded dual encoder.
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.
@@ -58,7 +58,7 @@ class SiglipImageModel(TransformersImageModel):
         self._embedding_pooling: SiglipEmbeddingPooling = embedding_pooling
 
     @override
-    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[FeatureKind, torch.Tensor]:
+    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[TensorKind, torch.Tensor]:
         pooled: torch.Tensor = self._pooling_head(tokens) if mask is None else self._pooling_head(tokens, mask)
         embedding: torch.Tensor
         match self._embedding_pooling:
@@ -66,4 +66,4 @@ class SiglipImageModel(TransformersImageModel):
                 embedding = pooled
             case SiglipEmbeddingPooling.PATCH_MEAN:
                 embedding = self._uniform_pooling(tokens, mask)
-        return {FeatureKind.GLOBAL_FEATURE: pooled, FeatureKind.EMBEDDING: embedding}
+        return {TensorKind.GLOBAL_FEATURE: pooled, TensorKind.EMBEDDING: embedding}

@@ -11,7 +11,7 @@ from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
 
 from .backends import LoadedModels
-from .features import FeatureLayout, FeatureOutput, ImageFeatures
+from .features import ImageFeatures, ModelTensor, TensorLayout
 from .model_interfaces.image import ImageModelInput
 from .settings import EncoderSettings
 from .text_encoder import TextEncoder
@@ -42,7 +42,7 @@ class ImageEncoder:
         image_processor : BaseImageProcessor
             Resizing and normalization of the checkpoint.
         model : ModelRuntime
-            Model from the arrays of the processor to the outputs of ``settings.feature_layout``.
+            Model from the arrays of the processor to the tensors of ``settings.tensor_layout``.
         text_encoder : TextEncoder | None
             Text side of a joint image-text checkpoint; None for other backends.
         use_assessment : UseAssessment | None
@@ -51,11 +51,11 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If the model returns other outputs than the settings ask for.
+            If the model returns other tensors than the settings ask for.
         """
-        self._layout: FeatureLayout = settings.feature_layout
-        self._outputs: tuple[FeatureOutput, ...] = self._layout.outputs
-        names: tuple[str, ...] = tuple(output.name for output in self._outputs)
+        self._layout: TensorLayout = settings.tensor_layout
+        self._tensors: tuple[ModelTensor, ...] = self._layout.tensors
+        names: tuple[str, ...] = tuple(tensor.name for tensor in self._tensors)
         if model.output_names != names:
             raise ValueError(
                 f"the image encoder must return {names}. got {model.output_names}. "
@@ -234,4 +234,4 @@ class ImageEncoder:
         outputs: dict[str, torch.Tensor] = self._model.run_tensors(
             self._model.select_inputs(cast(Mapping[str, torch.Tensor], features))
         )
-        return self._layout.arrange({output: outputs[output.name].float() for output in self._outputs})
+        return self._layout.arrange({tensor: outputs[tensor.name].float() for tensor in self._tensors})

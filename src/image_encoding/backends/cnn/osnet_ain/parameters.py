@@ -9,7 +9,7 @@ from PIL.Image import Resampling
 from transformers import ViTImageProcessor
 from transformers.utils.constants import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
 
-from ....features import FeatureLayout, GlobalPooling, ModelFamily
+from ....features import ModelFamily, TensorLayout
 from ...loaded_models import LoadedModels
 from ...state_dict_parameters import StateDictParameters
 from .model import OsnetAinImageModel
@@ -27,13 +27,13 @@ class OsnetAinParameters(StateDictParameters):
 
     WEIGHTS: ClassVar[ModelCatalog] = OSNET_AIN_WEIGHTS
     FAMILY: ClassVar[ModelFamily] = ModelFamily.CNN
-    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.HEAD
+    IS_HEAD_INCLUDED: ClassVar[bool] = True
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = False
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = False
 
     @override
     def _load(
-        self, state: Mapping[str, torch.Tensor], use_assessment: UseAssessment | None, layout: FeatureLayout
+        self, state: Mapping[str, torch.Tensor], use_assessment: UseAssessment | None, layout: TensorLayout
     ) -> LoadedModels:
         return LoadedModels(
             image_model=OsnetAinImageModel.from_state(state, layout),

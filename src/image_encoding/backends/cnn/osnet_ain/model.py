@@ -3,7 +3,7 @@ from typing import ClassVar, override
 
 import torch
 
-from ....features import FeatureLayout
+from ....features import TensorLayout
 from ..feature_map_model import FeatureMapImageModel
 from .convolution_layer import ConvolutionLayer
 from .omni_scale_block import OmniScaleBlock
@@ -22,11 +22,11 @@ class OsnetAinImageModel(FeatureMapImageModel):
     CLASSIFIER_PREFIX: ClassVar[str] = "classifier."
     LAYER_COUNT: ClassVar[int] = 5
 
-    def __init__(self, layout: FeatureLayout) -> None:
+    def __init__(self, layout: TensorLayout) -> None:
         """
         Parameters
         ----------
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         """
         super().__init__(layout, self.LAYER_COUNT)
@@ -51,7 +51,7 @@ class OsnetAinImageModel(FeatureMapImageModel):
         )
 
     @classmethod
-    def from_state(cls, state: Mapping[str, torch.Tensor], layout: FeatureLayout) -> "OsnetAinImageModel":
+    def from_state(cls, state: Mapping[str, torch.Tensor], layout: TensorLayout) -> "OsnetAinImageModel":
         """
         Build the network from a training checkpoint, whose identity classifier is dropped.
 
@@ -59,7 +59,7 @@ class OsnetAinImageModel(FeatureMapImageModel):
         ----------
         state : Mapping[str, torch.Tensor]
             Parameters by name.
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
 
         Returns

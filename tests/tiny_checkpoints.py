@@ -37,7 +37,7 @@ from transformers import (
     ViTModel,
 )
 
-from image_encoding import EncoderSettings, FeatureExtraction
+from image_encoding import EncoderSettings, FeatureSettings
 
 IMAGE_SIZE: int = 32
 PATCH_SIZE: int = 8
@@ -170,7 +170,7 @@ def save_checkpoint(architecture: TinyArchitecture, directory: Path) -> Path:
 def tiny_settings(
     architecture: TinyArchitecture,
     directory: Path,
-    features: FeatureExtraction | None = None,
+    features: FeatureSettings | None = None,
     parameters: dict[str, object | None] | None = None,
 ) -> EncoderSettings:
     """
@@ -180,7 +180,7 @@ def tiny_settings(
         backend=architecture.backend,
         parameters={} if parameters is None else parameters,
         weights=str(save_checkpoint(architecture, directory)),
-        features=FeatureExtraction(layers=(0, 1, -1), is_local_included=architecture.is_grid_shared)
+        features=FeatureSettings(layers=(0, 1, -1), is_local_included=architecture.is_grid_shared)
         if features is None
         else features,
         batch_size=2,

@@ -35,10 +35,10 @@ uv add image-encoding --index https://ry-yoshida-dev.github.io/python-index/simp
 ```python
 from dataclasses import replace
 
-from image_encoding import ENCODER_PRESETS, FeatureExtraction, GlobalPooling
+from image_encoding import ENCODER_PRESETS, FeatureSettings
 
 settings = ENCODER_PRESETS.load("dino/v2_base")
-settings = replace(settings, features=FeatureExtraction(layers=(4, 8), layer_global_pooling=GlobalPooling.CLASS_TOKEN))
+settings = replace(settings, features=FeatureSettings(layers=(4, 8)))
 features = settings.build().encode_images(images)
 features.global_feature  # (B, 768), the class token
 features.local_feature  # (B, 256, 768), the patch tokens

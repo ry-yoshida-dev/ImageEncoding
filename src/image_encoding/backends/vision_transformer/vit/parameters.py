@@ -6,7 +6,7 @@ from model_downloader import ModelCatalog
 from model_loader.transformers import TransformersLoader
 from transformers import ViTModel
 
-from ....features import FeatureLayout, GlobalPooling, ModelFamily
+from ....features import ModelFamily, TensorLayout
 from ...loaded_models import LoadedModels
 from ...transformers_parameters import TransformersParameters
 from .architecture import VitArchitecture
@@ -27,7 +27,7 @@ class VitParameters(TransformersParameters):
 
     WEIGHTS: ClassVar[ModelCatalog] = VIT_WEIGHTS
     FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
-    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.CLASS_TOKEN
+    IS_HEAD_INCLUDED: ClassVar[bool] = False
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = True
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = False
 
@@ -35,7 +35,7 @@ class VitParameters(TransformersParameters):
 
     @override
     def _load(
-        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: TensorLayout
     ) -> LoadedModels:
         match self._architecture(loader, VitArchitecture):
             case VitArchitecture.VIT:

@@ -5,7 +5,7 @@ from typing import ClassVar, override
 import torch
 from array_type import Float32Array
 
-from ..kind import FeatureKind
+from ..tensor_kind import TensorKind
 from .base import LayerFeatures
 
 
@@ -20,7 +20,7 @@ class CnnFeatures[ArrayT: (Float32Array, torch.Tensor)](LayerFeatures[ArrayT]):
         Output of the stem or of a stage, shape (B, C, h, w).
     """
 
-    KINDS: ClassVar[tuple[FeatureKind, ...]] = (FeatureKind.FEATURE_MAP,)
+    KINDS: ClassVar[tuple[TensorKind, ...]] = (TensorKind.FEATURE_MAP,)
 
     feature_map: ArrayT
 
@@ -40,12 +40,12 @@ class CnnFeatures[ArrayT: (Float32Array, torch.Tensor)](LayerFeatures[ArrayT]):
         return self.feature_map
 
     @override
-    def to_outputs(self) -> dict[FeatureKind, ArrayT]:
-        return {FeatureKind.FEATURE_MAP: self.feature_map}
+    def to_model_tensors(self) -> dict[TensorKind, ArrayT]:
+        return {TensorKind.FEATURE_MAP: self.feature_map}
 
     @override
     @staticmethod
-    def from_outputs[ValueT: (Float32Array, torch.Tensor)](
-        values: Mapping[FeatureKind, ValueT],
+    def from_model_tensors[ValueT: (Float32Array, torch.Tensor)](
+        values: Mapping[TensorKind, ValueT],
     ) -> "CnnFeatures[ValueT]":
-        return CnnFeatures(values[FeatureKind.FEATURE_MAP])
+        return CnnFeatures(values[TensorKind.FEATURE_MAP])

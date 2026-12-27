@@ -15,8 +15,6 @@ from image_encoding import (
     ClipParameters,
     EncoderBackend,
     EncoderSettings,
-    FeatureExtraction,
-    GlobalPooling,
 )
 
 
@@ -34,12 +32,6 @@ def test_refuses_invalid_settings() -> None:
     for weights, batch_size in ((" ", 1), ("folder", 0)):
         with pytest.raises(ValueError):
             EncoderSettings(backend=EncoderBackend.CLIP, weights=weights, batch_size=batch_size)
-    with pytest.raises(ValueError, match="class token"):
-        EncoderSettings(
-            backend=EncoderBackend.SIGLIP,
-            weights="folder",
-            features=FeatureExtraction(global_pooling=GlobalPooling.CLASS_TOKEN),
-        )
     with pytest.raises(ValueError, match="licensing"):
         EncoderSettings(backend=EncoderBackend.CLIP, weights="clip-vit-base-patch16", weights_license=License.MIT)
 

@@ -3,7 +3,7 @@ from typing import ClassVar, override
 
 import torch
 
-from ....features import FeatureKind, FeatureLayout
+from ....features import TensorKind, TensorLayout
 from ....model_interfaces.image import ImageModelInput
 from ..token_model import TokenImageModel
 from .transformer_block import ClipReidTransformerBlock
@@ -25,7 +25,7 @@ class ClipReidImageModel(TokenImageModel):
 
     def __init__(
         self,
-        layout: FeatureLayout,
+        layout: TensorLayout,
         *,
         width: int,
         block_count: int,
@@ -37,7 +37,7 @@ class ClipReidImageModel(TokenImageModel):
         """
         Parameters
         ----------
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         width : int
             Size of a token; every 64 values make one attention head, as in CLIP.
@@ -75,7 +75,7 @@ class ClipReidImageModel(TokenImageModel):
 
     @classmethod
     def from_state(
-        cls, state: Mapping[str, torch.Tensor], layout: FeatureLayout, is_layer_normalized: bool
+        cls, state: Mapping[str, torch.Tensor], layout: TensorLayout, is_layer_normalized: bool
     ) -> "ClipReidImageModel":
         """
         Build the network from a training checkpoint, of which only the image encoder is kept.
@@ -84,7 +84,7 @@ class ClipReidImageModel(TokenImageModel):
         ----------
         state : Mapping[str, torch.Tensor]
             Parameters by name, whose shapes give the size of the network.
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.
@@ -146,6 +146,6 @@ class ClipReidImageModel(TokenImageModel):
         return normalized
 
     @override
-    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[FeatureKind, torch.Tensor]:
+    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[TensorKind, torch.Tensor]:
         class_tokens: torch.Tensor = tokens[:, 0]
-        return {FeatureKind.GLOBAL_FEATURE: torch.cat([class_tokens, class_tokens @ self.proj], dim=1)}
+        return {TensorKind.GLOBAL_FEATURE: torch.cat([class_tokens, class_tokens @ self.proj], dim=1)}

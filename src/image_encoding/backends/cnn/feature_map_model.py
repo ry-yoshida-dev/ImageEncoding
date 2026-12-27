@@ -4,9 +4,9 @@ from typing import override
 
 import torch
 
-from ...features import FeatureKind
-from ...model_interfaces.image import ImageModel, ImageModelInput, ImageModelOutput
-from .layer_output import FeatureMapLayerOutput
+from ...features import TensorKind
+from ...model_interfaces.image import ImageModel, ImageModelInput, LayersAndHeads
+from .feature_map_layer import FeatureMapLayer
 
 
 class FeatureMapImageModel(ImageModel):
@@ -22,10 +22,10 @@ class FeatureMapImageModel(ImageModel):
         """
 
     @override
-    def _run(self, inputs: Mapping[ImageModelInput, torch.Tensor], layers: tuple[int, ...]) -> ImageModelOutput:
+    def _run(self, inputs: Mapping[ImageModelInput, torch.Tensor], layers: tuple[int, ...]) -> LayersAndHeads:
         feature_maps, head = self._feature_maps_and_head(inputs[ImageModelInput.PIXEL_VALUES])
-        return ImageModelOutput(
-            last=FeatureMapLayerOutput(feature_maps[-1]),
-            layers=tuple(FeatureMapLayerOutput(feature_maps[layer]) for layer in layers),
-            heads={FeatureKind.GLOBAL_FEATURE: head},
+        return LayersAndHeads(
+            last=FeatureMapLayer(feature_maps[-1]),
+            layers=tuple(FeatureMapLayer(feature_maps[layer]) for layer in layers),
+            heads={TensorKind.GLOBAL_FEATURE: head},
         )

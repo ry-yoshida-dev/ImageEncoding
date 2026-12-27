@@ -9,7 +9,7 @@ from PIL import Image
 from transformers import BatchFeature
 
 from ...backends import LoadedModels
-from ...features import FeatureKind
+from ...features import TensorKind
 from ...model_interfaces.image import ImageModel
 from ...model_interfaces.text import TextModel
 from ...settings import EncoderSettings
@@ -138,5 +138,5 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
         return OnnxModelSource(
             module=model.float(),
             example_inputs={name.value: probes.clone() for name in model.INPUTS},
-            output_names=(FeatureKind.EMBEDDING.value,),
+            output_names=(TensorKind.EMBEDDING.value,),
         )

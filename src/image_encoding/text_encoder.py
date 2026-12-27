@@ -6,7 +6,7 @@ from array_type import Float32Array
 from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
-from .features import FeatureKind
+from .features import TensorKind
 from .joint_space import JointSpace
 from .model_interfaces.text import TextModel, TextModelInput
 
@@ -74,7 +74,7 @@ class TextEncoder:
         """
         return cls(
             model.tokenizer,
-            TorchModelRuntime(model, runtime, [name.value for name in model.INPUTS], [FeatureKind.EMBEDDING.value]),
+            TorchModelRuntime(model, runtime, [name.value for name in model.INPUTS], [TensorKind.EMBEDDING.value]),
             model.joint_space,
             token_limit=model.token_limit,
             is_lowercased=model.IS_LOWERCASED,
@@ -182,4 +182,4 @@ class TextEncoder:
         outputs: dict[str, torch.Tensor] = self._model.run_tensors(
             self._model.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
         )
-        return outputs[FeatureKind.EMBEDDING.value].float()
+        return outputs[TensorKind.EMBEDDING.value].float()

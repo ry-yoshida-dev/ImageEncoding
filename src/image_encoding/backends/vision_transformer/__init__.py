@@ -1,19 +1,19 @@
-from .class_token_layer_output import ClassTokenLayerOutput
+from .class_token_layer import ClassTokenLayer
 from .clip import ClipEmbeddingPooling, ClipParameters
 from .clip_reid import ClipReidParameters
 from .dino import DinoParameters
-from .layer_output import TokenLayerOutput
 from .siglip import SiglipEmbeddingPooling, SiglipParameters
+from .token_layer import TokenLayer
 from .vit import VitParameters
 
 __all__ = [
-    "ClassTokenLayerOutput",
+    "ClassTokenLayer",
     "ClipEmbeddingPooling",
     "ClipParameters",
     "ClipReidParameters",
     "DinoParameters",
     "SiglipEmbeddingPooling",
     "SiglipParameters",
-    "TokenLayerOutput",
+    "TokenLayer",
     "VitParameters",
 ]

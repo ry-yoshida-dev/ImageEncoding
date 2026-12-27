@@ -7,7 +7,7 @@ from license_kit import License
 from model_downloader import ModelDownloader
 
 from .backends import EncoderBackend, EncoderParameters
-from .features import FeatureExtraction, FeatureLayout
+from .features import FeatureSettings, TensorLayout
 
 if TYPE_CHECKING:
     from .encoder import ImageEncoder
@@ -36,8 +36,8 @@ class EncoderSettings(RuntimeSettings):
     weights_license : License | None
         License of weights the backend does not pin, written by its SPDX identifier, e.g. ``Apache-2.0``; None checks
         them as undeclared. For an export, it applies to the weights the export was made from.
-    features : FeatureExtraction
-        Layers, pooling and normalization of the features, baked into the image encoder.
+    features : FeatureSettings
+        Layers and normalization of the features, baked into the image encoder.
     batch_size : int
         Most images per forward pass.
     is_resized_on_cpu : bool
@@ -52,7 +52,7 @@ class EncoderSettings(RuntimeSettings):
         If a parameter has a value of another type.
     ValueError
         If ``weights`` is blank, ``weights_license`` is given for pinned weights, ``batch_size`` is not positive,
-        ``features`` pools a class token the backend lacks, a parameter is unknown or invalid, or a field of
+        a parameter is unknown or invalid, or a field of
         ``RuntimeSettings`` is invalid.
     """
 
@@ -60,7 +60,7 @@ class EncoderSettings(RuntimeSettings):
     parameters: dict[str, object | None] = field(default_factory=dict, compare=False)
     weights: str
     weights_license: License | None = None
-    features: FeatureExtraction = field(default_factory=FeatureExtraction)
+    features: FeatureSettings = field(default_factory=FeatureSettings)
     batch_size: int = 16
     is_resized_on_cpu: bool = False
     backend_parameters: EncoderParameters = field(init=False)
@@ -75,19 +75,15 @@ class EncoderSettings(RuntimeSettings):
         object.__setattr__(self, "backend_parameters", parameters)
         if self.weights_license is not None and self.weights in parameters.WEIGHTS:
             raise ValueError(f"{self.weights} declares its own licensing; weights_license is for other weights.")
-        if self.features.is_class_token_used and not parameters.IS_CLASS_TOKEN_INCLUDED:
-            raise ValueError(
-                f"{self.backend} layers have no class token; pool by head, mean, max or generalized_mean instead."
-            )
 
     @property
-    def feature_layout(self) -> FeatureLayout:
+    def tensor_layout(self) -> TensorLayout:
         """
         Arrays the image model returns for these settings, and the result they are arranged in.
 
         Returns
         -------
-        FeatureLayout
+        TensorLayout
             Layout of ``features`` for the family of the backend.
         """
         return self.backend_parameters.layout(self.features)

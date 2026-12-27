@@ -14,7 +14,7 @@ from inference_engine import Device, Precision
 from model_downloader import ModelDownloader
 
 from ..encoder import ImageEncoder
-from ..features import FeatureKind, ImageFeatures, LayerFeatures
+from ..features import ImageFeatures, LayerFeatures, TensorKind
 from ..presets import ENCODER_PRESETS
 from ..settings import EncoderSettings
 
@@ -162,7 +162,7 @@ class EncodeCommand:
             if settings.features.is_local_included:
                 arrays[f"{prefix}{cls.LOCAL_ARRAY}"] = layer.local_feature_map
         if settings.backend_parameters.IS_JOINT_SPACE_INCLUDED:
-            arrays[FeatureKind.EMBEDDING.value] = features.embedding
+            arrays[TensorKind.EMBEDDING.value] = features.embedding
         return arrays
 
     @classmethod
@@ -171,7 +171,7 @@ class EncodeCommand:
             destination,
             allow_pickle=False,
             **{
-                FeatureKind.EMBEDDING.value: embeddings,
+                TensorKind.EMBEDDING.value: embeddings,
                 cls.TEXT_ARRAY: np.asarray(texts, dtype=np.str_),
             },
         )

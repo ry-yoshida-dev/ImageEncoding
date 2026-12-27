@@ -6,7 +6,7 @@ from model_downloader import ModelCatalog
 from model_loader.transformers import TransformersLoader
 from transformers import Siglip2Model, SiglipModel
 
-from ....features import FeatureLayout, GlobalPooling, ModelFamily
+from ....features import ModelFamily, TensorLayout
 from ...loaded_models import LoadedModels
 from ...transformers_parameters import TransformersParameters
 from .architecture import SiglipArchitecture
@@ -34,7 +34,7 @@ class SiglipParameters(TransformersParameters):
 
     WEIGHTS: ClassVar[ModelCatalog] = SIGLIP_WEIGHTS
     FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
-    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.HEAD
+    IS_HEAD_INCLUDED: ClassVar[bool] = True
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = False
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = True
 
@@ -43,7 +43,7 @@ class SiglipParameters(TransformersParameters):
 
     @override
     def _load(
-        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: TensorLayout
     ) -> LoadedModels:
         model: SiglipModel | Siglip2Model
         image_model_type: type[SiglipImageModel]

@@ -4,7 +4,7 @@ from typing import override
 import torch
 from transformers import CLIPModel, MetaClip2Model
 
-from ....features import FeatureKind, FeatureLayout
+from ....features import TensorKind, TensorLayout
 from ....model_interfaces.image import ImageModelInput
 from ..transformers_model import TransformersImageModel
 from .embedding_pooling import ClipEmbeddingPooling
@@ -21,7 +21,7 @@ class ClipImageModel(TransformersImageModel):
     def __init__(
         self,
         model: CLIPModel | MetaClip2Model,
-        layout: FeatureLayout,
+        layout: TensorLayout,
         *,
         is_layer_normalized: bool,
         embedding_pooling: ClipEmbeddingPooling,
@@ -31,7 +31,7 @@ class ClipImageModel(TransformersImageModel):
         ----------
         model : CLIPModel | MetaClip2Model
             Loaded dual encoder.
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.
@@ -58,11 +58,11 @@ class ClipImageModel(TransformersImageModel):
         return self._final_norm(tokens), states
 
     @override
-    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[FeatureKind, torch.Tensor]:
+    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[TensorKind, torch.Tensor]:
         pooled: torch.Tensor
         match self._embedding_pooling:
             case ClipEmbeddingPooling.CLASS_TOKEN:
                 pooled = tokens[:, 0]
             case ClipEmbeddingPooling.PATCH_MEAN:
                 pooled = tokens[:, 1:].mean(dim=1)
-        return {FeatureKind.EMBEDDING: self._projection(pooled)}
+        return {TensorKind.EMBEDDING: self._projection(pooled)}

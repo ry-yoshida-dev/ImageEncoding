@@ -1,7 +1,7 @@
 import torch
 from transformers import Dinov2Model, Dinov2WithRegistersModel, DINOv3ViTModel
 
-from ....features import FeatureLayout
+from ....features import TensorLayout
 from ..transformers_model import TransformersImageModel
 
 
@@ -14,7 +14,7 @@ class DinoImageModel(TransformersImageModel):
         self,
         model: Dinov2Model | Dinov2WithRegistersModel | DINOv3ViTModel,
         final_norm: torch.nn.Module,
-        layout: FeatureLayout,
+        layout: TensorLayout,
         *,
         register_count: int,
         is_layer_normalized: bool,
@@ -26,7 +26,7 @@ class DinoImageModel(TransformersImageModel):
             Loaded Vision Transformer.
         final_norm : torch.nn.Module
             The layer norm ``model`` applies after its last block.
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         register_count : int
             Register tokens between the class token and the patch tokens.

@@ -1,6 +1,6 @@
 from .input import ImageModelInput
-from .layer_output import LayerOutput
+from .layers_and_heads import LayersAndHeads
 from .model import ImageModel
-from .output import ImageModelOutput
+from .model_layer import ModelLayer
 
-__all__ = ["ImageModel", "ImageModelInput", "ImageModelOutput", "LayerOutput"]
+__all__ = ["ImageModel", "ImageModelInput", "LayersAndHeads", "ModelLayer"]

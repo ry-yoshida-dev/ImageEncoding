@@ -5,7 +5,7 @@ from typing import ClassVar, override
 import torch
 from array_type import Float32Array
 
-from ..kind import FeatureKind
+from ..tensor_kind import TensorKind
 from .base import LayerFeatures
 
 
@@ -20,7 +20,7 @@ class GlobalOnlyFeatures[ArrayT: (Float32Array, torch.Tensor)](LayerFeatures[Arr
         Global features, shape (B, D).
     """
 
-    KINDS: ClassVar[tuple[FeatureKind, ...]] = (FeatureKind.GLOBAL_FEATURE,)
+    KINDS: ClassVar[tuple[TensorKind, ...]] = (TensorKind.GLOBAL_FEATURE,)
 
     pooled: ArrayT
 
@@ -40,12 +40,12 @@ class GlobalOnlyFeatures[ArrayT: (Float32Array, torch.Tensor)](LayerFeatures[Arr
         return self.local_feature
 
     @override
-    def to_outputs(self) -> dict[FeatureKind, ArrayT]:
-        return {FeatureKind.GLOBAL_FEATURE: self.pooled}
+    def to_model_tensors(self) -> dict[TensorKind, ArrayT]:
+        return {TensorKind.GLOBAL_FEATURE: self.pooled}
 
     @override
     @staticmethod
-    def from_outputs[ValueT: (Float32Array, torch.Tensor)](
-        values: Mapping[FeatureKind, ValueT],
+    def from_model_tensors[ValueT: (Float32Array, torch.Tensor)](
+        values: Mapping[TensorKind, ValueT],
     ) -> "GlobalOnlyFeatures[ValueT]":
-        return GlobalOnlyFeatures(values[FeatureKind.GLOBAL_FEATURE])
+        return GlobalOnlyFeatures(values[TensorKind.GLOBAL_FEATURE])

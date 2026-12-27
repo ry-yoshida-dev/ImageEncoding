@@ -1,31 +1,30 @@
 from dataclasses import dataclass
 
-from .kind import FeatureKind
+from .tensor_kind import TensorKind
 
 
 @dataclass(frozen=True)
-class FeatureOutput:
+class ModelTensor:
     """
-    One output of the image model: which feature of which layer.
+    One tensor the image model returns: what it holds, of which layer.
 
-    ``FeatureLayout.outputs`` lists them in output order; the image model computes that list and
-    ``ImageFeatures`` is read from it.
+    ``TensorLayout.tensors`` lists them in the order of the model, and ``ImageFeatures`` is arranged from them.
 
     Attributes
     ----------
-    kind : FeatureKind
-        What the output holds.
+    kind : TensorKind
+        What the tensor holds.
     layer : int | None
         Requested intermediate layer, as the settings number it; None for the last layer.
     """
 
-    kind: FeatureKind
+    kind: TensorKind
     layer: int | None = None
 
     @property
     def name(self) -> str:
         """
-        Name of the output in exported models and written files.
+        Name of the tensor in exported models.
 
         Returns
         -------

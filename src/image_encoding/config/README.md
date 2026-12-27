@@ -33,11 +33,8 @@ encoder:
   weights_license: null
   features:
     layers: []
-    global_pooling: head
-    layer_global_pooling: class_token
     is_local_included: true
     is_l2_normalized: false
-    generalized_mean_power: 3.0
   batch_size: 16
   is_resized_on_cpu: false
   device: auto

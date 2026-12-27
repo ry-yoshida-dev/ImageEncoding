@@ -1,6 +1,6 @@
 from transformers import ViTModel
 
-from ....features import FeatureLayout
+from ....features import TensorLayout
 from ..transformers_model import TransformersImageModel
 
 
@@ -11,13 +11,13 @@ class VitImageModel(TransformersImageModel):
     This replaces the ``tanh`` pooler of ``ViTModel``, which classification checkpoints do not train.
     """
 
-    def __init__(self, model: ViTModel, layout: FeatureLayout, *, is_layer_normalized: bool) -> None:
+    def __init__(self, model: ViTModel, layout: TensorLayout, *, is_layer_normalized: bool) -> None:
         """
         Parameters
         ----------
         model : ViTModel
             Loaded Vision Transformer.
-        layout : FeatureLayout
+        layout : TensorLayout
             Features to return.
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.

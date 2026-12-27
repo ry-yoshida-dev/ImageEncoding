@@ -3,16 +3,16 @@ from typing import override
 
 import torch
 
-from ...features import FeatureKind
-from ...model_interfaces.image import LayerOutput
+from ...features import TensorKind
+from ...model_interfaces.image import ModelLayer
 
 
 @dataclass(frozen=True, eq=False)
-class TokenLayerOutput(LayerOutput):
+class TokenLayer(ModelLayer):
     """
     One layer of a Vision Transformer without a class token, such as SigLIP: patch tokens, which are local.
 
-    The patch tokens are pooled as a sequence, leaving out padding, and laid out on the image grid only when returned.
+    The patch tokens are averaged as a sequence, leaving out padding, and laid out on the image grid only when returned.
 
     Attributes
     ----------
@@ -29,27 +29,13 @@ class TokenLayerOutput(LayerOutput):
     mask: torch.Tensor | None
 
     @override
-    def tensors(self) -> dict[FeatureKind, torch.Tensor]:
+    def tensors(self) -> dict[TensorKind, torch.Tensor]:
         batch_size, _, width = self.patch_tokens.shape
-        return {FeatureKind.PATCH_TOKENS: self.patch_tokens.reshape(batch_size, *self.grid_shape, width)}
+        return {TensorKind.PATCH_TOKENS: self.patch_tokens.reshape(batch_size, *self.grid_shape, width)}
 
     @override
-    def mean(self) -> torch.Tensor:
-        return self._masked_mean(self.patch_tokens.float())
-
-    @override
-    def maximum(self) -> torch.Tensor:
+    def global_feature(self) -> torch.Tensor:
         tokens: torch.Tensor = self.patch_tokens.float()
-        if self.mask is not None:
-            tokens = tokens.masked_fill(~self.mask.unsqueeze(-1), -torch.inf)
-        return tokens.amax(dim=1)
-
-    @override
-    def generalized_mean(self, power: float) -> torch.Tensor:
-        clamped: torch.Tensor = self.patch_tokens.float().clamp(min=self.GENERALIZED_MEAN_MINIMUM)
-        return self._masked_mean(clamped.pow(power)).pow(1.0 / power)
-
-    def _masked_mean(self, tokens: torch.Tensor) -> torch.Tensor:
         if self.mask is None:
             return tokens.mean(dim=1)
         weights: torch.Tensor = self.mask.unsqueeze(-1).to(tokens.dtype)

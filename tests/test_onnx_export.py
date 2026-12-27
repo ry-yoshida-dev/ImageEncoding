@@ -20,9 +20,9 @@ from image_encoding import (
     EncoderBackend,
     EncoderExporter,
     EncoderSettings,
-    FeatureExtraction,
-    FeatureOutput,
+    FeatureSettings,
     ImageEncoder,
+    ModelTensor,
 )
 from image_encoding.export import ImageEncoderManifest
 from image_encoding.export.model_role import ModelRole
@@ -32,8 +32,8 @@ SIZES: tuple[tuple[int, int], ...] = ((40, 30), (31, 64), (32, 32))
 
 def _assert_same_features(expected: ImageEncoder, exported: ImageEncoder) -> None:
     images: list[Image.Image] = random_images(*SIZES)
-    references: dict[FeatureOutput, Float32Array] = expected.encode_images(images).to_outputs()
-    features: dict[FeatureOutput, Float32Array] = exported.encode_images(images).to_outputs()
+    references: dict[ModelTensor, Float32Array] = expected.encode_images(images).to_model_tensors()
+    features: dict[ModelTensor, Float32Array] = exported.encode_images(images).to_model_tensors()
     assert list(features) == list(references)
     for output, values in references.items():
         np.testing.assert_allclose(features[output], values, rtol=1e-4, atol=2e-5, err_msg=output.name)
@@ -77,7 +77,7 @@ def test_reid_models_are_exported(backend: EncoderBackend, tmp_path: Path) -> No
     settings: EncoderSettings = EncoderSettings(
         backend=backend,
         weights=str(tmp_path / "checkpoint.pth"),
-        features=FeatureExtraction(is_l2_normalized=True),
+        features=FeatureSettings(is_l2_normalized=True),
         device=Device.CPU,
     )
     EncoderExporter().export(settings, tmp_path / "export")
@@ -109,7 +109,7 @@ def test_refuses_exports_made_with_other_settings(tmp_path: Path) -> None:
     EncoderExporter().export(settings, tmp_path / "export")
     exported: EncoderSettings = replace(settings, weights=str(tmp_path / "export"), runtime=RuntimeKind.ONNX)
     with pytest.raises(ValueError, match="features"):
-        replace(exported, features=FeatureExtraction()).build()
+        replace(exported, features=FeatureSettings()).build()
     with pytest.raises(ValueError, match="backend"):
         replace(exported, backend=EncoderBackend.CLIP).build()
     with pytest.raises(ValueError, match="runtime"):

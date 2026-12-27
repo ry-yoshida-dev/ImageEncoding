@@ -1,9 +1,9 @@
 from enum import StrEnum
 
 
-class FeatureKind(StrEnum):
+class TensorKind(StrEnum):
     """
-    What one output of an image model holds.
+    What a tensor returned by an image model holds.
 
     Attributes
     ----------
@@ -15,7 +15,8 @@ class FeatureKind(StrEnum):
         Patch tokens of a Vision Transformer layer on the patch grid, channel last, shape (B, h, w, D), so that every
         runtime tells the grid.
     GLOBAL_FEATURE : str
-        Vector the model pools itself, shape (B, D): its own head, or a pooling the settings ask for.
+        Vector the model pools itself, shape (B, D): its own head, the average of patch
+        tokens without a class token, or a vector scaled to unit length.
     EMBEDDING : str
         One vector per image, or per text, in the joint image-text space, shape (B, E). It is not named ``embedding``
         in exported models because PyTorch gives that name to values of its own when it exports to ONNX.

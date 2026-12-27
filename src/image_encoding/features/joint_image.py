@@ -5,10 +5,10 @@ from typing import override
 import torch
 from array_type import Float32Array
 
-from .kind import FeatureKind
+from .image import ImageFeatures
 from .layers import LayerFeatures
-from .output import FeatureOutput
-from .result import ImageFeatures
+from .model_tensor import ModelTensor
+from .tensor_kind import TensorKind
 
 
 @dataclass(frozen=True, eq=False)
@@ -30,19 +30,19 @@ class JointImageFeatures[ArrayT: (Float32Array, torch.Tensor)](ImageFeatures[Arr
         return self.joint_embedding
 
     @override
-    def _image_outputs(self) -> dict[FeatureOutput, ArrayT]:
-        return {FeatureOutput(FeatureKind.EMBEDDING): self.joint_embedding}
+    def _image_tensors(self) -> dict[ModelTensor, ArrayT]:
+        return {ModelTensor(TensorKind.EMBEDDING): self.joint_embedding}
 
     @override
     @staticmethod
-    def from_outputs[ValueT: (Float32Array, torch.Tensor)](
-        values: Mapping[FeatureOutput, ValueT],
+    def from_model_tensors[ValueT: (Float32Array, torch.Tensor)](
+        values: Mapping[ModelTensor, ValueT],
         last_type: type[LayerFeatures[torch.Tensor]],
         layer_types: Mapping[int, type[LayerFeatures[torch.Tensor]]],
     ) -> "JointImageFeatures[ValueT]":
-        features: ImageFeatures[ValueT] = ImageFeatures.from_outputs(values, last_type, layer_types)
+        features: ImageFeatures[ValueT] = ImageFeatures.from_model_tensors(values, last_type, layer_types)
         return JointImageFeatures(
             last=features.last,
             layers=features.layers,
-            joint_embedding=values[FeatureOutput(FeatureKind.EMBEDDING)],
+            joint_embedding=values[ModelTensor(TensorKind.EMBEDDING)],
         )

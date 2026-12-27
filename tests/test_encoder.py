@@ -14,10 +14,10 @@ from transformers import BaseImageProcessor, CLIPImageProcessor
 
 from image_encoding import (
     EncoderSettings,
-    FeatureExtraction,
-    FeatureOutput,
+    FeatureSettings,
     ImageEncoder,
     ImageFeatures,
+    ModelTensor,
     ScoreActivation,
     TextEncoder,
 )
@@ -32,8 +32,8 @@ def test_batches_do_not_change_features(architecture: TinyArchitecture, tmp_path
     together: ImageFeatures[Float32Array] = encoder.encode_images(images)
     assert together.image_count == 5
     for row, image in enumerate(images):
-        alone: dict[FeatureOutput, Float32Array] = encoder.encode(image).to_outputs()
-        for output, values in together.to_outputs().items():
+        alone: dict[ModelTensor, Float32Array] = encoder.encode(image).to_model_tensors()
+        for output, values in together.to_model_tensors().items():
             np.testing.assert_allclose(values[row], alone[output][0], atol=1e-5)
     assert [features.image_count for features in encoder.iter_encode_images(iter(images))] == [2, 2, 1]
 
@@ -82,8 +82,8 @@ def test_refuses_unusable_images(images: list[torch.Tensor], tmp_path: Path) -> 
 
 
 def test_unit_length_features(tmp_path: Path) -> None:
-    extraction: FeatureExtraction = FeatureExtraction(layers=(1,), is_l2_normalized=True)
-    encoder: ImageEncoder = tiny_settings(TinyArchitecture.CLIP, tmp_path, extraction).build()
+    feature_settings: FeatureSettings = FeatureSettings(layers=(1,), is_l2_normalized=True)
+    encoder: ImageEncoder = tiny_settings(TinyArchitecture.CLIP, tmp_path, feature_settings).build()
     features: ImageFeatures[Float32Array] = encoder.encode_images(random_images((40, 30)))
     assert encoder.text_encoder is not None
     for vectors in (

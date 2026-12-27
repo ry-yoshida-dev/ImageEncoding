@@ -37,8 +37,7 @@ from transformers.modeling_outputs import BaseModelOutputWithPooling, BaseModelO
 
 from image_encoding import (
     EncoderSettings,
-    FeatureExtraction,
-    GlobalPooling,
+    FeatureSettings,
     ImageEncoder,
     ImageFeatures,
 )
@@ -105,12 +104,9 @@ def test_transformer_layers_split_into_class_token_and_grid(
     architecture: TinyArchitecture, is_layer_normalized: bool, tmp_path: Path
 ) -> None:
     is_class_token_included: bool = architecture.backend.parameters_type.IS_CLASS_TOKEN_INCLUDED
-    extraction: FeatureExtraction = FeatureExtraction(
-        layers=(0, 1, -1),
-        layer_global_pooling=GlobalPooling.CLASS_TOKEN if is_class_token_included else GlobalPooling.MEAN,
-    )
+    feature_settings: FeatureSettings = FeatureSettings(layers=(0, 1, -1))
     settings: EncoderSettings = tiny_settings(
-        architecture, tmp_path, extraction, {"is_layer_normalized": is_layer_normalized}
+        architecture, tmp_path, feature_settings, {"is_layer_normalized": is_layer_normalized}
     )
     features: ImageFeatures[Float32Array] = settings.build().encode_images(random_images(*IMAGE_SIZES))
     model: PreTrainedModel = tiny_model(architecture).eval()
@@ -190,14 +186,9 @@ def test_patch_mean_ignores_attention_and_padding(architecture: TinyArchitecture
     assert_close(embedding, expected, 1e-5)
 
 
-@pytest.mark.parametrize(
-    "pooling", [p for p in GlobalPooling if p not in (GlobalPooling.HEAD, GlobalPooling.CLASS_TOKEN)]
-)
-def test_naflex_pools_only_the_patches_of_each_image(pooling: GlobalPooling, tmp_path: Path) -> None:
-    extraction: FeatureExtraction = FeatureExtraction(
-        layers=(1,), global_pooling=pooling, layer_global_pooling=pooling, is_local_included=False
-    )
-    settings: EncoderSettings = tiny_settings(TinyArchitecture.SIGLIP_2_NAFLEX, tmp_path, extraction)
+def test_naflex_averages_only_the_patches_of_each_image(tmp_path: Path) -> None:
+    feature_settings: FeatureSettings = FeatureSettings(layers=(0, 1), is_local_included=False)
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.SIGLIP_2_NAFLEX, tmp_path, feature_settings)
     images: list[Image.Image] = random_images(*IMAGE_SIZES)
     together: ImageFeatures[Float32Array] = settings.build().encode_images(images)
     model: PreTrainedModel = tiny_model(TinyArchitecture.SIGLIP_2_NAFLEX).eval()
@@ -205,25 +196,15 @@ def test_naflex_pools_only_the_patches_of_each_image(pooling: GlobalPooling, tmp
     pixels: dict[str, torch.Tensor] = _pixels(TinyArchitecture.SIGLIP_2_NAFLEX)
     with torch.inference_mode():
         states: tuple[torch.Tensor, ...] = model.vision_model(**pixels, output_hidden_states=True).hidden_states
-        layers: list[torch.Tensor] = [model.vision_model.post_layernorm(states[layer]) for layer in (-1, 1)]
+        layers: list[torch.Tensor] = [model.vision_model.post_layernorm(states[layer]) for layer in (0, 1)]
     counts: list[int] = [int(count) for count in pixels["pixel_attention_mask"].sum(dim=1)]
     assert min(counts) < 16
-    for tokens, pooled in zip(layers, [together.global_feature, together.layer(1).global_feature], strict=True):
+    for tokens, pooled in zip(layers, [layer.global_feature for layer in together.layers.values()], strict=True):
         for row, count in enumerate(counts):
-            patches: torch.Tensor = tokens[row, :count]
-            match pooling:
-                case GlobalPooling.MEAN:
-                    expected: torch.Tensor = patches.mean(dim=0)
-                case GlobalPooling.MAX:
-                    expected = patches.amax(dim=0)
-                case GlobalPooling.GENERALIZED_MEAN:
-                    expected = patches.clamp(min=1e-6).pow(3.0).mean(dim=0).pow(1 / 3)
-                case GlobalPooling.HEAD | GlobalPooling.CLASS_TOKEN:
-                    raise AssertionError
-            assert_close(pooled[row], expected, 1e-5)
+            assert_close(pooled[row], tokens[row, :count].mean(dim=0), 1e-5)
 
 
 def test_naflex_has_no_local_features(tmp_path: Path) -> None:
-    settings: EncoderSettings = tiny_settings(TinyArchitecture.SIGLIP_2_NAFLEX, tmp_path, FeatureExtraction())
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.SIGLIP_2_NAFLEX, tmp_path, FeatureSettings())
     with pytest.raises(ValueError, match="is_local_included"):
         settings.build()

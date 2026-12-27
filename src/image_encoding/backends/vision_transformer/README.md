@@ -10,8 +10,8 @@ The backends whose models are Vision Transformers. A layer is a sequence of toke
 | --------- | ----------- |
 | [token_model.py](./token_model.py) | `TokenImageModel`, the base of every Vision Transformer, which splits its tokens. |
 | [transformers_model.py](./transformers_model.py) | `TransformersImageModel`, the Vision Transformers Hugging Face `transformers` runs. |
-| [layer_output.py](./layer_output.py) | `TokenLayerOutput`, the patch tokens of one layer, and their pooling. |
-| [class_token_layer_output.py](./class_token_layer_output.py) | `ClassTokenLayerOutput`, the same with a class token. |
+| [token_layer.py](./token_layer.py) | `TokenLayer`, the patch tokens of one layer, and their average. |
+| [class_token_layer.py](./class_token_layer.py) | `ClassTokenLayer`, the same with a class token. |
 | [vit/](./vit/README.md) | ViT. |
 | [dino/](./dino/README.md) | DINOv2 and DINOv3. |
 | [clip/](./clip/README.md) | CLIP and MetaCLIP 2. |

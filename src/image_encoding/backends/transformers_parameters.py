@@ -7,7 +7,7 @@ from license_kit import License, UseAssessment
 from model_downloader import ModelDownloader, TransformersLocation
 from model_loader.transformers import TransformersLoader
 
-from ..features import FeatureExtraction, FeatureLayout
+from ..features import FeatureSettings, TensorLayout
 from .loaded_models import LoadedModels
 from .parameters import EncoderParameters
 
@@ -39,7 +39,7 @@ class TransformersParameters(EncoderParameters):
         weights: str,
         weights_license: License | None,
         model_downloader: ModelDownloader,
-        features: FeatureExtraction,
+        features: FeatureSettings,
     ) -> LoadedModels:
         location: TransformersLocation = model_downloader.locate(
             self.WEIGHTS, weights, licensing=weights_license, revision=self.revision
@@ -54,7 +54,7 @@ class TransformersParameters(EncoderParameters):
 
     @abstractmethod
     def _load(
-        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: TensorLayout
     ) -> LoadedModels:
         """
         Load the models of a checkpoint whose use has been checked, after checking its architecture.

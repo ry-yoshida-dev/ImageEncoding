@@ -6,7 +6,7 @@ from model_downloader import ModelCatalog
 from model_loader.transformers import TransformersLoader
 from transformers import Dinov2Model, Dinov2WithRegistersModel, DINOv3ViTModel
 
-from ....features import FeatureLayout, GlobalPooling, ModelFamily
+from ....features import ModelFamily, TensorLayout
 from ...loaded_models import LoadedModels
 from ...transformers_parameters import TransformersParameters
 from .architecture import DinoArchitecture
@@ -27,7 +27,7 @@ class DinoParameters(TransformersParameters):
 
     WEIGHTS: ClassVar[ModelCatalog] = DINO_WEIGHTS
     FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
-    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.CLASS_TOKEN
+    IS_HEAD_INCLUDED: ClassVar[bool] = False
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = True
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = False
 
@@ -35,7 +35,7 @@ class DinoParameters(TransformersParameters):
 
     @override
     def _load(
-        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: TensorLayout
     ) -> LoadedModels:
         return LoadedModels(
             image_model=self._image_model(loader, layout),
@@ -44,7 +44,7 @@ class DinoParameters(TransformersParameters):
             use_assessment=use_assessment,
         )
 
-    def _image_model(self, loader: TransformersLoader, layout: FeatureLayout) -> DinoImageModel:
+    def _image_model(self, loader: TransformersLoader, layout: TensorLayout) -> DinoImageModel:
         match self._architecture(loader, DinoArchitecture):
             case DinoArchitecture.DINOV2:
                 dinov2: Dinov2Model = loader.load_model(Dinov2Model)

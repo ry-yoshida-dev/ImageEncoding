@@ -13,7 +13,7 @@ from transformers import (
     MetaClip2VisionConfig,
 )
 
-from ....features import FeatureLayout, GlobalPooling, ModelFamily
+from ....features import ModelFamily, TensorLayout
 from ...loaded_models import LoadedModels
 from ...transformers_parameters import TransformersParameters
 from .architecture import ClipArchitecture
@@ -41,7 +41,7 @@ class ClipParameters(TransformersParameters):
 
     WEIGHTS: ClassVar[ModelCatalog] = CLIP_WEIGHTS
     FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
-    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.CLASS_TOKEN
+    IS_HEAD_INCLUDED: ClassVar[bool] = False
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = True
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = True
 
@@ -50,7 +50,7 @@ class ClipParameters(TransformersParameters):
 
     @override
     def _load(
-        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: TensorLayout
     ) -> LoadedModels:
         model: CLIPModel | MetaClip2Model
         match self._architecture(loader, ClipArchitecture):

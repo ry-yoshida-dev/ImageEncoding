@@ -5,7 +5,7 @@ import torch
 from array_type import Float32Array
 
 from .layers import LayerFeatures
-from .output import FeatureOutput
+from .model_tensor import ModelTensor
 
 
 @dataclass(frozen=True, eq=False)
@@ -111,7 +111,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         Parameters
         ----------
         layer : int
-            The layer, numbered as in ``FeatureExtraction.layers``.
+            The layer, numbered as in ``FeatureSettings.layers``.
 
         Returns
         -------
@@ -127,42 +127,42 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
             raise KeyError(f"layer {layer} was not requested. requested: {list(self.layers)}")
         return self.layers[layer]
 
-    def to_outputs(self) -> dict[FeatureOutput, ArrayT]:
+    def to_model_tensors(self) -> dict[ModelTensor, ArrayT]:
         """
-        Every array by the model output it was read from.
+        Every array by the model tensor it was read from.
 
         Returns
         -------
-        dict[FeatureOutput, ArrayT]
+        dict[ModelTensor, ArrayT]
             Arrays of the last layer, those of each requested layer, then the embedding of a joint image-text model.
         """
-        outputs: dict[FeatureOutput, ArrayT] = {
-            FeatureOutput(kind): values for kind, values in self.last.to_outputs().items()
+        tensors: dict[ModelTensor, ArrayT] = {
+            ModelTensor(kind): values for kind, values in self.last.to_model_tensors().items()
         }
         for layer, features in self.layers.items():
-            outputs.update({FeatureOutput(kind, layer): values for kind, values in features.to_outputs().items()})
-        outputs.update(self._image_outputs())
-        return outputs
+            tensors.update({ModelTensor(kind, layer): values for kind, values in features.to_model_tensors().items()})
+        tensors.update(self._image_tensors())
+        return tensors
 
-    def _image_outputs(self) -> dict[FeatureOutput, ArrayT]:
+    def _image_tensors(self) -> dict[ModelTensor, ArrayT]:
         """
         Arrays that belong to the images and to no layer; none unless the model embeds images.
         """
         return {}
 
     @staticmethod
-    def from_outputs[ValueT: (Float32Array, torch.Tensor)](
-        values: Mapping[FeatureOutput, ValueT],
+    def from_model_tensors[ValueT: (Float32Array, torch.Tensor)](
+        values: Mapping[ModelTensor, ValueT],
         last_type: type[LayerFeatures[torch.Tensor]],
         layer_types: Mapping[int, type[LayerFeatures[torch.Tensor]]],
     ) -> "ImageFeatures[ValueT]":
         """
-        Arrange the outputs of an image model.
+        Arrange the tensors of an image model.
 
         Parameters
         ----------
-        values : Mapping[FeatureOutput, ValueT]
-            Array of every output.
+        values : Mapping[ModelTensor, ValueT]
+            Array of every tensor the model returns.
         last_type : type[LayerFeatures[torch.Tensor]]
             Type of the features of the last layer.
         layer_types : Mapping[int, type[LayerFeatures[torch.Tensor]]]
@@ -176,12 +176,14 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         Raises
         ------
         KeyError
-            If an output is missing.
+            If a tensor is missing.
         """
         return ImageFeatures(
-            last=last_type.from_outputs({kind: values[FeatureOutput(kind)] for kind in last_type.KINDS}),
+            last=last_type.from_model_tensors({kind: values[ModelTensor(kind)] for kind in last_type.KINDS}),
             layers={
-                layer: layer_type.from_outputs({kind: values[FeatureOutput(kind, layer)] for kind in layer_type.KINDS})
+                layer: layer_type.from_model_tensors(
+                    {kind: values[ModelTensor(kind, layer)] for kind in layer_type.KINDS}
+                )
                 for layer, layer_type in layer_types.items()
             },
         )
@@ -208,7 +210,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         """
         if not parts:
             raise ValueError("parts must not be empty.")
-        batches: list[dict[FeatureOutput, torch.Tensor]] = [part.to_outputs() for part in parts]
+        batches: list[dict[ModelTensor, torch.Tensor]] = [part.to_model_tensors() for part in parts]
         if any(batch.keys() != batches[0].keys() for batch in batches):
             raise ValueError("parts must hold the same features.")
         return parts[0]._with_values({output: torch.cat([batch[output] for batch in batches]) for output in batches[0]})
@@ -222,7 +224,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         ImageFeatures[torch.Tensor]
             The same features on the CPU.
         """
-        return self._with_values({output: values.cpu() for output, values in self.to_outputs().items()})
+        return self._with_values({output: values.cpu() for output, values in self.to_model_tensors().items()})
 
     def to_numpy(self: "ImageFeatures[torch.Tensor]") -> "ImageFeatures[Float32Array]":
         """
@@ -233,17 +235,17 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         ImageFeatures[Float32Array]
             The same features as float32 arrays.
         """
-        arrays: dict[FeatureOutput, Float32Array] = {
-            output: values.cpu().numpy() for output, values in self.to_outputs().items()
+        arrays: dict[ModelTensor, Float32Array] = {
+            output: values.cpu().numpy() for output, values in self.to_model_tensors().items()
         }
         return self._with_values(arrays)
 
     def _with_values[ValueT: (Float32Array, torch.Tensor)](
-        self: "ImageFeatures[torch.Tensor]", values: Mapping[FeatureOutput, ValueT]
+        self: "ImageFeatures[torch.Tensor]", values: Mapping[ModelTensor, ValueT]
     ) -> "ImageFeatures[ValueT]":
         """
         Features of the same types, holding other arrays.
         """
-        return type(self).from_outputs(
+        return type(self).from_model_tensors(
             values, type(self.last), {layer: type(features) for layer, features in self.layers.items()}
         )

@@ -5,7 +5,7 @@ from typing import ClassVar
 import torch
 from array_type import Float32Array
 
-from ..kind import FeatureKind
+from ..tensor_kind import TensorKind
 
 
 class LayerFeatures[ArrayT: (Float32Array, torch.Tensor)](ABC):
@@ -17,11 +17,11 @@ class LayerFeatures[ArrayT: (Float32Array, torch.Tensor)](ABC):
 
     Attributes
     ----------
-    KINDS : tuple[FeatureKind, ...]
-        Model outputs the type is made of, in output order.
+    KINDS : tuple[TensorKind, ...]
+        Model tensors the type is made of, in the order of the model.
     """
 
-    KINDS: ClassVar[tuple[FeatureKind, ...]]
+    KINDS: ClassVar[tuple[TensorKind, ...]]
 
     @property
     @abstractmethod
@@ -71,27 +71,27 @@ class LayerFeatures[ArrayT: (Float32Array, torch.Tensor)](ABC):
         """
 
     @abstractmethod
-    def to_outputs(self) -> dict[FeatureKind, ArrayT]:
+    def to_model_tensors(self) -> dict[TensorKind, ArrayT]:
         """
         Return the arrays as the model returned them.
 
         Returns
         -------
-        dict[FeatureKind, ArrayT]
+        dict[TensorKind, ArrayT]
             Array of each of ``KINDS``.
         """
 
     @staticmethod
     @abstractmethod
-    def from_outputs[ValueT: (Float32Array, torch.Tensor)](
-        values: Mapping[FeatureKind, ValueT],
+    def from_model_tensors[ValueT: (Float32Array, torch.Tensor)](
+        values: Mapping[TensorKind, ValueT],
     ) -> "LayerFeatures[ValueT]":
         """
-        Arrange the outputs of a model for one layer.
+        Arrange the tensors of a model for one layer.
 
         Parameters
         ----------
-        values : Mapping[FeatureKind, ValueT]
+        values : Mapping[TensorKind, ValueT]
             Array of each of ``KINDS``.
 
         Returns

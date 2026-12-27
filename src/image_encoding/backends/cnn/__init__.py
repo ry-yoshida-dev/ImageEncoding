@@ -1,6 +1,6 @@
 from .convnext import ConvnextParameters
-from .layer_output import FeatureMapLayerOutput
+from .feature_map_layer import FeatureMapLayer
 from .osnet_ain import OsnetAinParameters
 from .resnet import ResnetParameters
 
-__all__ = ["ConvnextParameters", "FeatureMapLayerOutput", "OsnetAinParameters", "ResnetParameters"]
+__all__ = ["ConvnextParameters", "FeatureMapLayer", "OsnetAinParameters", "ResnetParameters"]

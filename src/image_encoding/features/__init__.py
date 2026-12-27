@@ -1,8 +1,5 @@
-from .extraction import FeatureExtraction
-from .family import ModelFamily
-from .global_pooling import GlobalPooling
-from .joint_result import JointImageFeatures
-from .kind import FeatureKind
+from .image import ImageFeatures
+from .joint_image import JointImageFeatures
 from .layers import (
     ClassTokenFeatures,
     CnnFeatures,
@@ -12,19 +9,20 @@ from .layers import (
     PooledTokenFeatures,
     VisionTransformerFeatures,
 )
-from .layout import FeatureLayout
-from .output import FeatureOutput
-from .result import ImageFeatures
+from .model_family import ModelFamily
+from .model_tensor import ModelTensor
+from .settings import FeatureSettings
+from .tensor_kind import TensorKind
+from .tensor_layout import TensorLayout
 
 __all__ = [
     "ClassTokenFeatures",
     "CnnFeatures",
-    "FeatureExtraction",
-    "FeatureKind",
-    "FeatureLayout",
-    "FeatureOutput",
+    "TensorKind",
+    "TensorLayout",
+    "ModelTensor",
+    "FeatureSettings",
     "GlobalOnlyFeatures",
-    "GlobalPooling",
     "ImageFeatures",
     "JointImageFeatures",
     "LayerFeatures",

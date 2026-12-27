@@ -4,7 +4,7 @@ from typing import ClassVar, override
 from inference_engine import ExportManifest
 
 from ..backends import EncoderBackend
-from ..features import FeatureExtraction
+from ..features import FeatureSettings
 from .model_role import ModelRole
 
 
@@ -19,7 +19,7 @@ class ImageEncoderManifest(ExportManifest):
         Backend of the exported checkpoint.
     parameters : dict[str, object | None]
         Parameters of the backend, by field name.
-    features : FeatureExtraction
+    features : FeatureSettings
         Features the model returns.
     source_weights : str
         Weights the model was exported from, whose licensing bears on the export.
@@ -32,7 +32,7 @@ class ImageEncoderManifest(ExportManifest):
 
     backend: EncoderBackend
     parameters: dict[str, object | None] = field(default_factory=dict)
-    features: FeatureExtraction
+    features: FeatureSettings
     source_weights: str
     image_encoder: str
 

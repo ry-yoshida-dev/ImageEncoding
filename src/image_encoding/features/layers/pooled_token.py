@@ -5,7 +5,7 @@ from typing import ClassVar, override
 import torch
 from array_type import Float32Array
 
-from ..kind import FeatureKind
+from ..tensor_kind import TensorKind
 from .vision_transformer import VisionTransformerFeatures
 
 
@@ -13,8 +13,8 @@ from .vision_transformer import VisionTransformerFeatures
 class PooledTokenFeatures[ArrayT: (Float32Array, torch.Tensor)](VisionTransformerFeatures[ArrayT]):
     """
     A layer of a Vision Transformer whose global feature is not the plain class token: the attention pooling of SigLIP,
-    which has no class token, the vector of CLIP-ReID, another pooling the settings choose, or a vector scaled to unit
-    length.
+    whose other layers average their patch tokens for want of a class token, the vector of CLIP-ReID, or a vector scaled
+    to unit length.
 
     Attributes
     ----------
@@ -22,7 +22,7 @@ class PooledTokenFeatures[ArrayT: (Float32Array, torch.Tensor)](VisionTransforme
         Vector the model pooled, shape (B, D); D may differ from the size of a token.
     """
 
-    KINDS: ClassVar[tuple[FeatureKind, ...]] = (FeatureKind.GLOBAL_FEATURE, FeatureKind.PATCH_TOKENS)
+    KINDS: ClassVar[tuple[TensorKind, ...]] = (TensorKind.GLOBAL_FEATURE, TensorKind.PATCH_TOKENS)
 
     pooled: ArrayT
 
@@ -32,13 +32,13 @@ class PooledTokenFeatures[ArrayT: (Float32Array, torch.Tensor)](VisionTransforme
         return self.pooled
 
     @override
-    def to_outputs(self) -> dict[FeatureKind, ArrayT]:
-        return {FeatureKind.GLOBAL_FEATURE: self.pooled, FeatureKind.PATCH_TOKENS: self._patch_grid()}
+    def to_model_tensors(self) -> dict[TensorKind, ArrayT]:
+        return {TensorKind.GLOBAL_FEATURE: self.pooled, TensorKind.PATCH_TOKENS: self._patch_grid()}
 
     @override
     @staticmethod
-    def from_outputs[ValueT: (Float32Array, torch.Tensor)](
-        values: Mapping[FeatureKind, ValueT],
+    def from_model_tensors[ValueT: (Float32Array, torch.Tensor)](
+        values: Mapping[TensorKind, ValueT],
     ) -> "PooledTokenFeatures[ValueT]":
-        patch_tokens, grid_shape = VisionTransformerFeatures._split_grid(values[FeatureKind.PATCH_TOKENS])
-        return PooledTokenFeatures(patch_tokens, grid_shape, pooled=values[FeatureKind.GLOBAL_FEATURE])
+        patch_tokens, grid_shape = VisionTransformerFeatures._split_grid(values[TensorKind.PATCH_TOKENS])
+        return PooledTokenFeatures(patch_tokens, grid_shape, pooled=values[TensorKind.GLOBAL_FEATURE])
