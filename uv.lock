@@ -958,15 +958,15 @@ wheels = [
 
 [[package]]
 name = "hugging-face-account"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "httpx2" },
     { name = "huggingface-hub" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.2.1/hugging_face_account-0.2.1.tar.gz", hash = "sha256:566bf628b893b8f32d1963cb8af1bb320fb1d36b884fb6d6f49632c204e84db2" }
+sdist = { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.3.0/hugging_face_account-0.3.0.tar.gz", hash = "sha256:33c6aba569d033766cfcf76ec7b84de76bac4fa64207b808aafd65e58a556827" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.2.1/hugging_face_account-0.2.1-py3-none-any.whl", hash = "sha256:0d2f09818c9e7711615e2f6482b605be9d74363263e7037c80ff4075d9820ef8" },
+    { url = "https://github.com/ry-yoshida-dev/HuggingFaceAccount/releases/download/v0.3.0/hugging_face_account-0.3.0-py3-none-any.whl", hash = "sha256:4d3e97d16ad0edb682955aa6d3a240a5305c7517367a0861e97faa17ed1a35e3" },
 ]
 
 [[package]]
