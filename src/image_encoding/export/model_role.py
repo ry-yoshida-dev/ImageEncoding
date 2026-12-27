@@ -1,9 +1,9 @@
 from enum import StrEnum
 
 
-class GraphRole(StrEnum):
+class ModelRole(StrEnum):
     """
-    Graphs of an exported encoder, which name their files or Triton models.
+    Models of an exported encoder, which name their files or Triton models.
 
     Attributes
     ----------

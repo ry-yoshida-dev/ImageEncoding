@@ -22,7 +22,7 @@ def _features(rows: int, *, is_local_included: bool = True) -> ImageFeatures[tor
     )
 
 
-def test_outputs_are_listed_in_graph_order() -> None:
+def test_outputs_are_listed_in_model_order() -> None:
     names: list[str] = [output.name for output in FeatureExtraction(layers=(3, -1)).outputs(is_embedding_included=True)]
     assert names == [
         "global_feature",

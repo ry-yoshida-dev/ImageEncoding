@@ -29,6 +29,9 @@ the API.
   | `pretrained.reid.MSMT17_TERMS` | `backends.msmt17_terms.MSMT17_TERMS` |
 
   ONNX and Triton exports of `convolutional` and `vision_transformer` must be made again.
+- **Breaking:** `exports` is `export`, with everything specific to ONNX in `export/onnx/`, and `exports.graph_role.GraphRole` is
+  `export.ModelRole`. `EncoderExporter` is still imported from `image_encoding`; its export steps are now those of
+  InferenceEngine. The `graph` argument of `ImageEncoder` and `TextEncoder` is `model`. Existing exports load unchanged.
 - **Breaking:** `LayerOutput` is the base of `FeatureMapLayerOutput` for CNNs and `TokenLayerOutput` for Vision
   Transformers, which pool their own layers, and only `TokenModelOutput` holds an embedding.
 

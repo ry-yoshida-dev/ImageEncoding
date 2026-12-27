@@ -21,7 +21,7 @@ Tests on tiny models with random weights, so nothing is downloaded. Those marked
 | [test_features.py](./test_features.py) | Feature selection, pooling and results. |
 | [test_encoder.py](./test_encoder.py) | Batching, tensors, texts and loading of checkpoints. |
 | [test_settings.py](./test_settings.py) | Settings, presets, Hydra, and refusal of a use the licensing does not allow. |
-| [test_exports.py](./test_exports.py) | ONNX Runtime and Triton against PyTorch. |
+| [test_onnx_export.py](./test_onnx_export.py) | ONNX Runtime and Triton against PyTorch. |
 | [test_joint_space.py](./test_joint_space.py) | Similarities, logits and scores. |
 | [test_cli.py](./test_cli.py) | The `image-encode` command. |
 | [test_pretrained.py](./test_pretrained.py) | Real weights. |

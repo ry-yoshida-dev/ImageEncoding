@@ -37,11 +37,11 @@ class EncoderSettings(RuntimeSettings):
         License of weights the backend does not pin, written by its SPDX identifier, e.g. ``Apache-2.0``; None checks
         them as undeclared. For an export, it applies to the weights the export was made from.
     features : FeatureExtraction
-        Layers, pooling and normalization of the features, baked into the image graph.
+        Layers, pooling and normalization of the features, baked into the image encoder.
     batch_size : int
         Most images per forward pass.
     is_resized_on_cpu : bool
-        Whether the image processor resizes and normalizes images on the CPU instead of the device of the graph. A GPU
+        Whether the image processor resizes and normalizes images on the CPU instead of the device of the model. A GPU
         is faster but rounds resized pixels differently, so set it where results must equal those of the CPU.
     backend_parameters : EncoderParameters
         The parameter dataclass built from ``parameters`` and compared in their place; not a field of the section.
@@ -123,6 +123,6 @@ class EncoderSettings(RuntimeSettings):
                     self.backend_parameters.load(self.weights, self.weights_license, downloader),
                 )
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
-                from .exports import EncoderExportLoader
+                from .export import EncoderExportLoader
 
                 return EncoderExportLoader.load(self, downloader)

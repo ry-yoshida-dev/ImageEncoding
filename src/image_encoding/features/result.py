@@ -15,7 +15,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
     Features of a sequence of images, one row per image in the order given.
 
     ``ImageFeatures[Float32Array]`` holds NumPy arrays on the host, and ``ImageFeatures[torch.Tensor]`` float32 tensors
-    on the device the graph returned them on, for pipelines whose next stage runs there.
+    on the device the model returned them on, for pipelines whose next stage runs there.
 
     Attributes
     ----------
@@ -74,7 +74,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
 
     def to_outputs(self) -> dict[FeatureOutput, ArrayT]:
         """
-        Every array by the graph output it was read from.
+        Every array by the model output it was read from.
 
         Returns
         -------
@@ -96,7 +96,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         values: Mapping[FeatureOutput, ValueT],
     ) -> "ImageFeatures[ValueT]":
         """
-        Arrange the outputs of an image graph.
+        Arrange the outputs of an image encoder.
 
         Parameters
         ----------

@@ -6,9 +6,9 @@ from .kind import FeatureKind
 @dataclass(frozen=True)
 class FeatureOutput:
     """
-    One output of the image graph: which feature of which layer.
+    One output of the image encoder: which feature of which layer.
 
-    ``FeatureExtraction.outputs`` lists them in graph order; ``FeatureExtractor`` computes that list and
+    ``FeatureExtraction.outputs`` lists them in output order; ``FeatureExtractor`` computes that list and
     ``ImageFeatures`` is read from it.
 
     Attributes
@@ -25,7 +25,7 @@ class FeatureOutput:
     @property
     def name(self) -> str:
         """
-        Name of the output in exported graphs and written files.
+        Name of the output in exported models and written files.
 
         Returns
         -------

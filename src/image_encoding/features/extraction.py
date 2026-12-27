@@ -12,7 +12,7 @@ class FeatureExtraction:
 
     Layers are numbered from ``0``, the input of the first block (embedded patches, or the CNN stem), to the output of
     the last block, or from the end with negative numbers, ``-1`` being the last. Exports bake these choices into
-    their graph.
+    their model.
 
     Attributes
     ----------
@@ -65,7 +65,7 @@ class FeatureExtraction:
 
     def outputs(self, is_embedding_included: bool) -> tuple[FeatureOutput, ...]:
         """
-        List the outputs of the image graph, in graph order.
+        List the outputs of the image encoder, in output order.
 
         Parameters
         ----------

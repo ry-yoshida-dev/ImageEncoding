@@ -7,7 +7,7 @@ import onnx
 import pytest
 import torch
 from array_type import Float32Array
-from inference_engine import Device, GraphExportSettings, RuntimeKind, TritonProtocol
+from inference_engine import Device, OnnxExportSettings, RuntimeKind, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from license_kit import License
 from PIL import Image
@@ -24,8 +24,8 @@ from image_encoding import (
     FeatureOutput,
     ImageEncoder,
 )
-from image_encoding.exports import ImageEncoderManifest
-from image_encoding.exports.graph_role import GraphRole
+from image_encoding.export import ImageEncoderManifest
+from image_encoding.export.model_role import ModelRole
 
 SIZES: tuple[tuple[int, int], ...] = ((40, 30), (31, 64), (32, 32))
 
@@ -90,7 +90,7 @@ def test_triton_matches_pytorch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     manifest: ImageEncoderManifest = EncoderExporter().export(
         settings,
         tmp_path / "export",
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="tiny_clip"),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="tiny_clip"),
     )
     assert manifest.image_encoder == "tiny_clip_image_encoder"
     server: InProcessTritonServer = InProcessTritonServer(
@@ -126,10 +126,10 @@ def test_refuses_to_export_naflex(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("architecture", [TinyArchitecture.CLIP, TinyArchitecture.SIGLIP])
-def test_each_graph_holds_the_weights_of_its_own_side(architecture: TinyArchitecture, tmp_path: Path) -> None:
+def test_each_model_holds_the_weights_of_its_own_side(architecture: TinyArchitecture, tmp_path: Path) -> None:
     EncoderExporter().export(tiny_settings(architecture, tmp_path / "checkpoint"), tmp_path / "export")
-    for role, other_side in ((GraphRole.IMAGE_ENCODER, "text_model"), (GraphRole.TEXT_ENCODER, "vision_model")):
-        graph: onnx.ModelProto = onnx.load(str(tmp_path / "export" / f"{role}.onnx"), load_external_data=False)
-        names: list[str] = [initializer.name for initializer in graph.graph.initializer]
+    for role, other_side in ((ModelRole.IMAGE_ENCODER, "text_model"), (ModelRole.TEXT_ENCODER, "vision_model")):
+        model: onnx.ModelProto = onnx.load(str(tmp_path / "export" / f"{role}.onnx"), load_external_data=False)
+        names: list[str] = [initializer.name for initializer in model.graph.initializer]
         assert names
         assert not [name for name in names if other_side in name]

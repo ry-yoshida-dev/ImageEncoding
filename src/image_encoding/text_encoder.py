@@ -3,7 +3,7 @@ from typing import cast
 
 import torch
 from array_type import Float32Array
-from inference_engine import GraphRuntime, TorchGraphRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
 from .features import FeatureKind
@@ -29,7 +29,7 @@ class TextEncoder:
     def __init__(
         self,
         tokenizer: PreTrainedTokenizerBase,
-        graph: GraphRuntime,
+        model: ModelRuntime,
         joint_space: JointSpace,
         *,
         token_limit: int,
@@ -40,8 +40,8 @@ class TextEncoder:
         ----------
         tokenizer : PreTrainedTokenizerBase
             Tokenizer of the checkpoint.
-        graph : GraphRuntime
-            Graph from tokenizer arrays to unnormalized embeddings.
+        model : ModelRuntime
+            Model from tokenizer arrays to unnormalized embeddings.
         joint_space : JointSpace
             How image and text embeddings compare.
         token_limit : int
@@ -52,7 +52,7 @@ class TextEncoder:
         self.joint_space: JointSpace = joint_space
         self.token_limit: int = token_limit
         self._tokenizer: PreTrainedTokenizerBase = tokenizer
-        self._graph: GraphRuntime = graph
+        self._model: ModelRuntime = model
         self._is_lowercased: bool = is_lowercased
 
     @classmethod
@@ -74,7 +74,7 @@ class TextEncoder:
         """
         return cls(
             model.tokenizer,
-            TorchGraphRuntime(model, runtime, [name.value for name in model.INPUTS], [FeatureKind.EMBEDDING.value]),
+            TorchModelRuntime(model, runtime, [name.value for name in model.INPUTS], [FeatureKind.EMBEDDING.value]),
             model.joint_space,
             token_limit=model.token_limit,
             is_lowercased=model.IS_LOWERCASED,
@@ -130,7 +130,7 @@ class TextEncoder:
         batch_size: int = 256,
     ) -> torch.Tensor:
         """
-        Embed texts into a float32 tensor left on the device of the graph.
+        Embed texts into a float32 tensor left on the device of the model.
 
         Parameters
         ----------
@@ -179,7 +179,7 @@ class TextEncoder:
         encoding: BatchEncoding = self._tokenizer(
             texts, padding="max_length", max_length=self.token_limit, truncation=True, return_tensors="pt"
         )
-        outputs: dict[str, torch.Tensor] = self._graph.run_tensors(
-            self._graph.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
+        outputs: dict[str, torch.Tensor] = self._model.run_tensors(
+            self._model.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
         )
         return outputs[FeatureKind.EMBEDDING.value].float()

@@ -19,7 +19,7 @@ class ImageModel(torch.nn.Module, ABC):
     INPUTS : tuple[ImageModelInput, ...]
         Image processor arrays ``forward`` reads.
     IS_GRID_SHARED : bool
-        Whether every image of a batch has the same grid. Otherwise local features have no common shape, and the graph
+        Whether every image of a batch has the same grid. Otherwise local features have no common shape, and the model
         cannot be exported to ONNX.
     """
 

@@ -15,7 +15,7 @@ from .backends.vision_transformer import (
     VitParameters,
 )
 from .encoder import ImageEncoder
-from .exports import EncoderExporter
+from .export import EncoderExporter
 from .features import FeatureExtraction, FeatureKind, FeatureOutput, GlobalPooling, ImageFeatures, LayerFeatures
 from .joint_space import JointSpace
 from .presets import ENCODER_PRESETS

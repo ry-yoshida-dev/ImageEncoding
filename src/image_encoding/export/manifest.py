@@ -5,13 +5,13 @@ from inference_engine import ExportManifest
 
 from ..backends import EncoderBackend
 from ..features import FeatureExtraction
-from .graph_role import GraphRole
+from .model_role import ModelRole
 
 
 @dataclass(frozen=True, kw_only=True)
 class ImageEncoderManifest(ExportManifest):
     """
-    What an export directory records of its image graph, whose backend, parameters and features are baked in.
+    What an export directory records of its image encoder, whose backend, parameters and features are baked in.
 
     Attributes
     ----------
@@ -20,11 +20,11 @@ class ImageEncoderManifest(ExportManifest):
     parameters : dict[str, object | None]
         Parameters of the backend, by field name.
     features : FeatureExtraction
-        Features the graph returns.
+        Features the model returns.
     source_weights : str
-        Weights the graph was exported from, whose licensing bears on the export.
+        Weights the model was exported from, whose licensing bears on the export.
     image_encoder : str
-        Image graph: its file name in the directory, or its Triton model name.
+        Image model: its file name in the directory, or its Triton model name.
     """
 
     MANIFEST_FILE: ClassVar[str] = "image_encoder.json"
@@ -37,5 +37,5 @@ class ImageEncoderManifest(ExportManifest):
     image_encoder: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
-        return {GraphRole.IMAGE_ENCODER.value: self.image_encoder}
+    def recorded_models(self) -> dict[str, str]:
+        return {ModelRole.IMAGE_ENCODER.value: self.image_encoder}

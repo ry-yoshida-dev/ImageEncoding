@@ -17,6 +17,6 @@
 | [backends/](./backends/README.md) | The model implementations, CNNs and Vision Transformers. |
 | [model_interfaces/](./model_interfaces/README.md) | The base classes of image and text models, and what they take and return. |
 | [features/](./features/README.md) | Which features are taken from a model, and the result holding them. |
-| [exports/](./exports/README.md) | Exports to ONNX Runtime and Triton. |
+| [export/](./export/README.md) | Exports to ONNX, for ONNX Runtime and Triton. |
 | [config/](./config/README.md) | YAML presets. |
 | [cli/](./cli/README.md) | The `image-encode` command. |

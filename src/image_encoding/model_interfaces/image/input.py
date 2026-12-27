@@ -3,7 +3,7 @@ from enum import StrEnum
 
 class ImageModelInput(StrEnum):
     """
-    Image processor arrays an image model reads, named as the processors of ``transformers`` and exported graphs do.
+    Image processor arrays an image model reads, named as the processors of ``transformers`` and exported models do.
 
     Attributes
     ----------

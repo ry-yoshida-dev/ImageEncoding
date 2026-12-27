@@ -14,7 +14,7 @@ from .text_manifest import TextEncoderManifest
 
 class EncoderExportLoader:
     """
-    Creates the encoder of an export directory, its graphs run by ONNX Runtime or by a Triton server.
+    Creates the encoder of an export directory, its models run by ONNX Runtime or by a Triton server.
     """
 
     @classmethod
@@ -32,7 +32,7 @@ class EncoderExportLoader:
         Returns
         -------
         ImageEncoder
-            Encoder on the exported graphs.
+            Encoder on the exported models.
 
         Raises
         ------
@@ -56,18 +56,18 @@ class EncoderExportLoader:
         return ImageEncoder(
             settings,
             processors.load_image_processor(),
-            settings.open_graph(directory, manifest.image_encoder),
+            settings.open_model(directory, manifest.image_encoder),
             cls._text_encoder(settings, directory, processors),
             use_assessment,
         )
 
     @staticmethod
     def _check(settings: EncoderSettings, manifest: ImageEncoderManifest, directory: Path) -> None:
+        manifest.check_runtime(settings.runtime, directory)
         parameters: EncoderParameters = EncoderSettings(
             backend=manifest.backend, parameters=manifest.parameters, weights=manifest.source_weights
         ).backend_parameters
         for name, exported, requested in (
-            ("runtime", manifest.runtime, settings.runtime),
             ("backend", manifest.backend, settings.backend),
             ("parameters", parameters, settings.backend_parameters),
             ("features", manifest.features, settings.features),
@@ -84,7 +84,7 @@ class EncoderExportLoader:
         manifest: TextEncoderManifest = TextEncoderManifest.read(directory)
         return TextEncoder(
             processors.load_tokenizer(),
-            settings.open_graph(directory, manifest.text_encoder),
+            settings.open_model(directory, manifest.text_encoder),
             manifest.joint_space,
             token_limit=manifest.token_limit,
             is_lowercased=manifest.is_lowercased,

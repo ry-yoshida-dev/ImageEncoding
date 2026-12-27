@@ -12,10 +12,10 @@ from .output import FeatureOutput
 
 class FeatureExtractor(torch.nn.Module):
     """
-    An image model with its feature extraction baked in: a graph from pixels to the features the settings ask for.
+    An image model with its feature extraction baked in: a module from pixels to the features the settings ask for.
 
     This is the module PyTorch runs and the one exported to ONNX, so every runtime returns the same features. The
-    choice of layers, pooling, and L2 normalization happen inside the graph; outputs are float32.
+    choice of layers, pooling, and L2 normalization happen inside it; outputs are float32.
     """
 
     def __init__(
@@ -57,24 +57,24 @@ class FeatureExtractor(torch.nn.Module):
     @property
     def input_names(self) -> tuple[str, ...]:
         """
-        Arrays of the image processor the graph takes, as named in exported graphs.
+        Arrays of the image processor the model takes, as named in exported models.
 
         Returns
         -------
         tuple[str, ...]
-            Input names, in graph order.
+            Input names, in the order of the image model.
         """
         return tuple(name.value for name in self.image_model.INPUTS)
 
     @property
     def output_names(self) -> tuple[str, ...]:
         """
-        Names of the outputs, as in exported graphs.
+        Names of the outputs, as in exported models.
 
         Returns
         -------
         tuple[str, ...]
-            Output names, in graph order.
+            Output names, in output order.
         """
         return tuple(output.name for output in self._outputs)
 

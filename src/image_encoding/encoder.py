@@ -5,7 +5,7 @@ from typing import cast
 import torch
 from array_type import Float32Array
 from image_container import HighBitDepth, ImageInput, PILImageContainer
-from inference_engine import GraphRuntime, TorchGraphRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
 from license_kit import UseAssessment
 from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
@@ -21,7 +21,7 @@ class ImageEncoder:
     """
     Turns images into global and local features with the backend and features of its settings, on any runtime.
 
-    The image processor of the checkpoint resizes and normalizes the images, on the device of the graph unless
+    The image processor of the checkpoint resizes and normalizes the images, on the device of the model unless
     ``settings.is_resized_on_cpu``, so any sizes may be mixed. ``encode_images`` returns NumPy arrays;
     ``encode_tensors`` leaves the features on the device.
     """
@@ -30,7 +30,7 @@ class ImageEncoder:
         self,
         settings: EncoderSettings,
         image_processor: BaseImageProcessor,
-        graph: GraphRuntime,
+        model: ModelRuntime,
         text_encoder: TextEncoder | None,
         use_assessment: UseAssessment | None,
     ) -> None:
@@ -38,11 +38,11 @@ class ImageEncoder:
         Parameters
         ----------
         settings : EncoderSettings
-            Settings the graph was made with.
+            Settings the model was made with.
         image_processor : BaseImageProcessor
             Resizing and normalization of the checkpoint.
-        graph : GraphRuntime
-            Graph from the arrays of the processor to the outputs of ``settings.features``.
+        model : ModelRuntime
+            Model from the arrays of the processor to the outputs of ``settings.features``.
         text_encoder : TextEncoder | None
             Text side of a joint image-text checkpoint; None for other backends.
         use_assessment : UseAssessment | None
@@ -51,19 +51,19 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If the graph returns other outputs than the settings ask for.
+            If the model returns other outputs than the settings ask for.
         """
         self._outputs: tuple[FeatureOutput, ...] = settings.features.outputs(
             settings.backend_parameters.IS_JOINT_SPACE_INCLUDED
         )
         names: tuple[str, ...] = tuple(output.name for output in self._outputs)
-        if graph.output_names != names:
-            raise ValueError(f"the image graph must return {names}. got {graph.output_names}")
+        if model.output_names != names:
+            raise ValueError(f"the image encoder must return {names}. got {model.output_names}")
         self.settings: EncoderSettings = settings
         self.image_processor: BaseImageProcessor = image_processor
         self.text_encoder: TextEncoder | None = text_encoder
         self.use_assessment: UseAssessment | None = use_assessment
-        self._graph: GraphRuntime = graph
+        self._model: ModelRuntime = model
 
     @property
     def is_grid_shared(self) -> bool:
@@ -75,7 +75,7 @@ class ImageEncoder:
         bool
             False for SigLIP 2 NaFlex, which keeps the aspect ratio by giving each image its own grid.
         """
-        return ImageModelInput.SPATIAL_SHAPES not in self._graph.input_names
+        return ImageModelInput.SPATIAL_SHAPES not in self._model.input_names
 
     @classmethod
     def from_models(cls, settings: EncoderSettings, models: LoadedModels) -> "ImageEncoder":
@@ -110,7 +110,7 @@ class ImageEncoder:
         return cls(
             settings,
             models.image_processor,
-            TorchGraphRuntime(extractor, runtime, extractor.input_names, extractor.output_names),
+            TorchModelRuntime(extractor, runtime, extractor.input_names, extractor.output_names),
             None if models.text_model is None else TextEncoder.from_model(models.text_model, runtime),
             models.use_assessment,
         )
@@ -181,7 +181,7 @@ class ImageEncoder:
         self, images: torch.Tensor | Sequence[torch.Tensor] | Sequence[ImageInput]
     ) -> ImageFeatures[torch.Tensor]:
         """
-        Encode images in mini-batches, keeping the features on the device of the graph.
+        Encode images in mini-batches, keeping the features on the device of the model.
 
         Crops of several frames are given as one flat sequence, whatever their sizes and frames; tensors already on the
         device pass through the host only with ``settings.is_resized_on_cpu``.
@@ -232,9 +232,9 @@ class ImageEncoder:
         features: BatchFeature = self.image_processor(
             images=images,
             return_tensors="pt",
-            device=torch.device("cpu") if self.settings.is_resized_on_cpu else self._graph.tensor_device,
+            device=torch.device("cpu") if self.settings.is_resized_on_cpu else self._model.tensor_device,
         )
-        outputs: dict[str, torch.Tensor] = self._graph.run_tensors(
-            self._graph.select_inputs(cast(Mapping[str, torch.Tensor], features))
+        outputs: dict[str, torch.Tensor] = self._model.run_tensors(
+            self._model.select_inputs(cast(Mapping[str, torch.Tensor], features))
         )
         return ImageFeatures.from_outputs({output: outputs[output.name].float() for output in self._outputs})
