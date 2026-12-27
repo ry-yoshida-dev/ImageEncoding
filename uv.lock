@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-20T07:02:13.684186Z"
+exclude-newer = "2026-12-20T11:35:05.922297Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -18,6 +18,7 @@ dictconfig-handler = false
 image-container = false
 model-downloader = false
 file-downloader = false
+model-loader = false
 hugging-face-account = false
 array-type = false
 dataclass-initializer = false
@@ -1041,6 +1042,7 @@ dependencies = [
     { name = "inference-engine" },
     { name = "license-kit" },
     { name = "model-downloader" },
+    { name = "model-loader", extra = ["transformers"] },
     { name = "numpy" },
     { name = "omegaconf" },
     { name = "pillow" },
@@ -1078,11 +1080,12 @@ requires-dist = [
     { name = "hydra-core", marker = "extra == 'dev'", specifier = ">=1.3" },
     { name = "image-container", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-encoding", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
-    { name = "inference-engine", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "license-kit", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
-    { name = "model-downloader", specifier = ">=0.2.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "license-kit", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "model-downloader", specifier = ">=0.4.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "model-loader", extras = ["transformers"], specifier = ">=0.1.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
     { name = "numpy", specifier = ">=2.2" },
     { name = "omegaconf", specifier = ">=2.3" },
@@ -1099,7 +1102,7 @@ provides-extras = ["onnx", "triton", "dev"]
 
 [[package]]
 name = "inference-engine"
-version = "0.2.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "array-utility" },
@@ -1107,9 +1110,9 @@ dependencies = [
     { name = "numpy" },
     { name = "torch" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.2.0/inference_engine-0.2.0.tar.gz", hash = "sha256:968de695259819e2a82f9355371cd16290985db968f24367583bc30d7cb90199" }
+sdist = { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.4.0/inference_engine-0.4.0.tar.gz", hash = "sha256:f083fca412fa739a417ecb5d3db2617d1ca3761b7cd1fdd84533c3924b9b8058" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.2.0/inference_engine-0.2.0-py3-none-any.whl", hash = "sha256:f589822be585f526f54031bd58603e1f706f7c148fe33fad12d76e3558a36a0a" },
+    { url = "https://github.com/ry-yoshida-dev/InferenceEngine/releases/download/v0.4.0/inference_engine-0.4.0-py3-none-any.whl", hash = "sha256:f757553ddc0928664153b5fbf55a9dc89482125750938462ab98ef74bfd5bcab" },
 ]
 
 [package.optional-dependencies]
@@ -1311,11 +1314,11 @@ wheels = [
 
 [[package]]
 name = "license-kit"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
-sdist = { url = "https://github.com/ry-yoshida-dev/License/releases/download/v0.3.0/license_kit-0.3.0.tar.gz", hash = "sha256:fab3830199aabe264326f406d2c20f85564c3a4dffaa6ea15579ba0f3c9b3826" }
+sdist = { url = "https://github.com/ry-yoshida-dev/License/releases/download/v0.4.0/license_kit-0.4.0.tar.gz", hash = "sha256:f6de16930c9812eee655852e6d0ff0058426f43fa45a5b11bca86717ae24ec4c" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/License/releases/download/v0.3.0/license_kit-0.3.0-py3-none-any.whl", hash = "sha256:3b6f36e8a74677b7907055a9e043a3b9fac9da93f70933bede4ba683c0abd3ca" },
+    { url = "https://github.com/ry-yoshida-dev/License/releases/download/v0.4.0/license_kit-0.4.0-py3-none-any.whl", hash = "sha256:25f63b73eb62e4496016b8791be11a91dcb4910562f21f45cba7a561c19c8a43" },
 ]
 
 [[package]]
@@ -1490,7 +1493,7 @@ wheels = [
 
 [[package]]
 name = "model-downloader"
-version = "0.2.0"
+version = "0.4.0"
 source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
 dependencies = [
     { name = "file-downloader" },
@@ -1498,9 +1501,28 @@ dependencies = [
     { name = "huggingface-hub" },
     { name = "license-kit" },
 ]
-sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.2.0/model_downloader-0.2.0.tar.gz", hash = "sha256:d2a3dbda2d4ea7a069da752a82989281db0407b740c43ca4ddab5b58b8bf7e7d" }
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.4.0/model_downloader-0.4.0.tar.gz", hash = "sha256:b851906d4c217935943e6589a043bff52a51191645910755653ba4f0539f84ab" }
 wheels = [
-    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.2.0/model_downloader-0.2.0-py3-none-any.whl", hash = "sha256:88a9f78477ae1d1d4c90662a4b121433024482aabc88e0c4e8e2c1229c8684e2" },
+    { url = "https://github.com/ry-yoshida-dev/ModelDownloader/releases/download/v0.4.0/model_downloader-0.4.0-py3-none-any.whl", hash = "sha256:aeb949b98d303656cbd9463c93f3d86896c1c2dc64eeaddfc7917dbf8e7397b5" },
+]
+
+[[package]]
+name = "model-loader"
+version = "0.1.0"
+source = { registry = "https://ry-yoshida-dev.github.io/python-index/simple/" }
+dependencies = [
+    { name = "torch" },
+]
+sdist = { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.0/model_loader-0.1.0.tar.gz", hash = "sha256:a79b78a71305f0b3da32c8f2723fa160b8619409f54a37733bae41b5fba4c1d5" }
+wheels = [
+    { url = "https://github.com/ry-yoshida-dev/ModelLoader/releases/download/v0.1.0/model_loader-0.1.0-py3-none-any.whl", hash = "sha256:5fbf592071cdc44ec4525d381e00edc0fa8b3f48175298d935b20b0d0953612d" },
+]
+
+[package.optional-dependencies]
+transformers = [
+    { name = "hugging-face-account" },
+    { name = "torchvision" },
+    { name = "transformers" },
 ]
 
 [[package]]
