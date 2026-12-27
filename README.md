@@ -90,8 +90,9 @@ Export to ONNX, and run the export:
 from pathlib import Path
 
 from inference_engine import RuntimeKind, RuntimeSettings
+from model_downloader import WeightsSettings
 
-from image_encoding import EncoderExporter, WeightsSettings
+from image_encoding import EncoderExporter
 
 EncoderExporter().export(settings, Path("exports/dinov2"))
 exported = replace(

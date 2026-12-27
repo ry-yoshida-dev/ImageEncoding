@@ -1,6 +1,7 @@
+from dataclasses import replace
 from pathlib import Path
 
-from license_kit import UseAssessment
+from license_kit import LicenseExpression
 from model_downloader import ModelDownloader
 from model_loader.transformers import TransformersLoader
 
@@ -44,8 +45,8 @@ class EncoderExportLoader:
         """
         directory: Path = Path(settings.weights.name)
         manifest: ImageEncoderManifest = ImageEncoderManifest.read(directory)
-        use_assessment: UseAssessment | None = model_downloader.assess(
-            settings.backend.checkpoint_loader.WEIGHTS, manifest.source_weights, licensing=settings.weights.license
+        license: LicenseExpression = model_downloader.check_use(
+            settings.backend.checkpoint_loader.WEIGHTS, replace(settings.weights, name=manifest.source_weights)
         )
         cls._check(settings, manifest, directory)
         # The image processor and the tokenizer were saved as in a checkpoint folder, without its models.
@@ -53,11 +54,11 @@ class EncoderExportLoader:
             model_downloader.hub_settings.pretrained_keywords(str(directory))
         )
         return ImageEncoder(
-            settings,
-            processors.load_image_processor(),
-            settings.execution.open_model(directory, manifest.image_encoder),
-            cls._text_encoder(settings, directory, processors),
-            use_assessment,
+            settings=settings,
+            image_processor=processors.load_image_processor(),
+            model=settings.execution.open_model(directory, manifest.image_encoder),
+            text_encoder=cls._text_encoder(settings, directory, processors),
+            license=license,
         )
 
     @staticmethod
@@ -78,8 +79,8 @@ class EncoderExportLoader:
             return None
         manifest: TextEncoderManifest = TextEncoderManifest.read(directory)
         return TextEncoder(
-            processors.load_tokenizer(),
-            settings.execution.open_model(directory, manifest.text_encoder),
+            tokenizer=processors.load_tokenizer(),
+            model=settings.execution.open_model(directory, manifest.text_encoder),
             logit_scale=manifest.logit_scale,
             logit_bias=manifest.logit_bias,
             token_limit=manifest.token_limit,

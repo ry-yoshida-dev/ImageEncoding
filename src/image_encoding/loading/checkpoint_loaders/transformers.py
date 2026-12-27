@@ -1,12 +1,12 @@
 from abc import abstractmethod
 from typing import override
 
-from model_downloader import ModelDownloader, TransformersLocation
+from model_downloader import ModelDownloader, TransformersLocation, WeightsSettings
 from model_loader.transformers import TransformersLoader
 from transformers import BaseImageProcessor, PreTrainedModel
 
 from ...results import TensorLayout
-from ...settings import FeatureSettings, WeightsSettings
+from ...settings import FeatureSettings
 from ..checkpoint_loader import CheckpointLoader
 from ..models import ImageModel, TextModel
 
@@ -21,13 +21,9 @@ class TransformersCheckpointLoader(CheckpointLoader):
     def load(
         cls, weights: WeightsSettings, features: FeatureSettings, model_downloader: ModelDownloader
     ) -> tuple[ImageModel, BaseImageProcessor, TextModel | None]:
-        location: TransformersLocation = model_downloader.locate(
-            cls.WEIGHTS, weights.name, licensing=weights.license, revision=weights.revision
-        )
+        location: TransformersLocation = model_downloader.locate(cls.WEIGHTS, weights)
         return cls._load(
-            TransformersLoader(
-                location.keywords, is_pickle_allowed=weights.is_pickle_allowed and location.weights is None
-            ),
+            TransformersLoader(location.keywords, is_pickle_allowed=location.is_pickle_allowed),
             cls.layout(features),
         )
 

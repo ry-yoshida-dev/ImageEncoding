@@ -10,6 +10,7 @@ from array_type import Float32Array
 from inference_engine import Device, OnnxExportSettings, RuntimeKind, RuntimeSettings, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from license_kit import License
+from model_downloader import WeightsSettings
 from PIL import Image
 from reid_reference import clip_reid_vision_transformer, osnet_ain
 from sample_images import random_images
@@ -23,7 +24,6 @@ from image_encoding import (
     EncoderSettings,
     FeatureSettings,
     ImageEncoder,
-    WeightsSettings,
 )
 from image_encoding.export import ImageEncoderManifest, TextEncoderManifest
 

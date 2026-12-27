@@ -2,11 +2,11 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 import torch
-from model_downloader import ModelCatalog, ModelDownloader
+from model_downloader import ModelCatalog, ModelDownloader, WeightsSettings
 from transformers import BaseImageProcessor
 
 from ..results import CnnFeatures, LayerFeatures, TensorLayout
-from ..settings import FeatureSettings, WeightsSettings
+from ..settings import FeatureSettings
 from .models import ImageModel, TextModel
 
 
@@ -52,24 +52,20 @@ class CheckpointLoader(ABC):
         )
 
     @classmethod
-    def check(cls, weights: WeightsSettings, features: FeatureSettings) -> None:
+    def check(cls, features: FeatureSettings) -> None:
         """
         Refuse settings the backend would have to ignore.
 
         Parameters
         ----------
-        weights : WeightsSettings
-            Weights the settings name.
         features : FeatureSettings
             Features the settings ask for.
 
         Raises
         ------
         ValueError
-            If pinned weights are given a license, or an option does not apply to the backend.
+            If an option does not apply to the backend.
         """
-        if weights.license is not None and weights.name in cls.WEIGHTS:
-            raise ValueError(f"{weights.name} declares its own licensing; weights.license is for other weights.")
         if cls.LAYER_TYPE is CnnFeatures and not features.is_layer_normalized:
             raise ValueError("a CNN has no final layer norm to leave out; leave is_layer_normalized at true.")
         if features.is_patch_mean_embedded and not cls.IS_JOINT_SPACE_INCLUDED:

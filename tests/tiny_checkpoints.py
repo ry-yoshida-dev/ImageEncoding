@@ -2,6 +2,7 @@ from pathlib import Path
 
 import torch
 from inference_engine import Device, RuntimeSettings
+from model_downloader import WeightsSettings
 from tiny_architecture import TinyArchitecture
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
@@ -37,7 +38,7 @@ from transformers import (
     ViTModel,
 )
 
-from image_encoding import EncoderSettings, FeatureSettings, WeightsSettings
+from image_encoding import EncoderSettings, FeatureSettings
 
 IMAGE_SIZE: int = 32
 PATCH_SIZE: int = 8

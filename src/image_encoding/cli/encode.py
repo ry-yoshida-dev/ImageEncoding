@@ -102,7 +102,7 @@ class EncodeCommand:
             cls._validate_output_names(image_paths)
             settings: EncoderSettings = cls._settings(namespace)
             checkpoint_loader: type[CheckpointLoader] = settings.backend.checkpoint_loader
-            checkpoint_loader.check(settings.weights, settings.features)
+            checkpoint_loader.check(settings.features)
             if namespace.texts and not checkpoint_loader.IS_JOINT_SPACE_INCLUDED:
                 raise ValueError(f"--texts needs a backend with a text model; {settings.backend} has none.")
         except (OSError, KeyError, TypeError, ValueError) as error:

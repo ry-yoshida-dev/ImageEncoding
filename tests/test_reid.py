@@ -7,7 +7,7 @@ import torch
 from array_type import Float32Array
 from assertions import assert_close
 from inference_engine import Device, RuntimeSettings
-from model_downloader import DownloadedModel, ModelDownloader, ModelWeights
+from model_downloader import DownloadedModel, ModelDownloader, ModelWeights, WeightsSettings
 from PIL import Image
 from reid_reference import clip_reid_vision_transformer, osnet_ain
 from sample_images import random_images
@@ -19,7 +19,6 @@ from image_encoding import (
     FeatureSettings,
     ImageEncoder,
     ImageFeatures,
-    WeightsSettings,
 )
 from image_encoding.backends.cnn.osnet_ain.weights import OSNET_AIN_WEIGHTS
 
@@ -131,7 +130,9 @@ def test_reads_the_format_before_pytorch_1_6_of_pinned_weights_only(
     pinned: ModelWeights = OSNET_AIN_WEIGHTS.get("osnet-ain-x1.0-msmt17")
 
     def resolve(*_: object, **__: object) -> DownloadedModel:
-        return DownloadedModel(path=path, companion_paths=(), directory=tmp_path, weights=pinned, assessment=None)
+        return DownloadedModel(
+            path=path, companion_paths=(), directory=tmp_path, weights=pinned, license=pinned.license
+        )
 
     torch.save(state, path, _use_new_zipfile_serialization=False)
     with pytest.raises(pickle.UnpicklingError):

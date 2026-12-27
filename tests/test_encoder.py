@@ -6,6 +6,7 @@ import pytest
 import torch
 from array_type import Float32Array
 from inference_engine import Device, RuntimeSettings
+from model_downloader import WeightsSettings
 from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
@@ -19,7 +20,6 @@ from image_encoding import (
     ImageEncoder,
     ImageFeatures,
     TextEncoder,
-    WeightsSettings,
 )
 
 

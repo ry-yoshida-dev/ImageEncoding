@@ -9,8 +9,13 @@ the API.
 
 ### Changed
 
+- **Breaking:** `ImageEncoder.license`, the license of the weights, always set, replaces `use_assessment`;
+  `license_kit.UseAssessment.of(encoder.license, use)` gives the requirements of a use.
+- The OpenCLIP, MetaCLIP, MetaCLIP 2 and DFN checkpoints, and five more of SigLIP, are pinned and declare their license.
+- `weights` is the `WeightsSettings` of ModelDownloader, imported from `model_downloader`.
 - **Breaking:** `EncoderSettings.build(downloader)` is `EncoderLoader.load(settings, downloader)`, and `EncoderSettings` only holds
   values: `tensor_layout` is gone, and an option the backend would ignore is refused on loading.
+- **Breaking:** `ImageEncoder` and `TextEncoder` are dataclasses built by keyword.
 - **Breaking:** `is_resized_on_cpu` is removed: images are resized and normalized on the device of the model. On a GPU, features
   differ slightly from those of a CPU, because resized pixels are rounded differently.
 - **Breaking:** every backend is one model series, under the family of the series, and `backend`, its parameter dataclass

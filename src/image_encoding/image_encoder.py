@@ -1,4 +1,6 @@
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from functools import cached_property
 from itertools import batched
 from typing import cast
 
@@ -6,7 +8,7 @@ import torch
 from array_type import Float32Array
 from image_container import HighBitDepth, ImageInput, PILImageContainer
 from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
-from license_kit import UseAssessment
+from license_kit import LicenseExpression
 from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
 
@@ -16,53 +18,46 @@ from .settings import EncoderSettings
 from .text_encoder import TextEncoder
 
 
+@dataclass(frozen=True, eq=False, kw_only=True)
 class ImageEncoder:
     """
     Turns images into global and local features with the backend and features of its settings, on any runtime.
 
     The image processor of the checkpoint resizes and normalizes the images, on the device of the model, so any
     sizes may be mixed. ``encode_images`` returns NumPy arrays; ``encode_tensors`` leaves the features on the device.
+
+    Attributes
+    ----------
+    settings : EncoderSettings
+        Settings the model was made with.
+    image_processor : BaseImageProcessor
+        Resizing and normalization of the checkpoint.
+    model : ModelRuntime
+        Model from the arrays of the processor to the tensors the backend returns for ``settings.features``.
+    license : LicenseExpression
+        License of the weights with the terms of their training datasets.
+    text_encoder : TextEncoder | None
+        Text side of a joint image-text checkpoint; None for other backends.
+
+    Raises
+    ------
+    ValueError
+        If the model returns other tensors than the settings ask for.
     """
 
-    def __init__(
-        self,
-        settings: EncoderSettings,
-        image_processor: BaseImageProcessor,
-        model: ModelRuntime,
-        text_encoder: TextEncoder | None,
-        use_assessment: UseAssessment | None,
-    ) -> None:
-        """
-        Parameters
-        ----------
-        settings : EncoderSettings
-            Settings the model was made with.
-        image_processor : BaseImageProcessor
-            Resizing and normalization of the checkpoint.
-        model : ModelRuntime
-            Model from the arrays of the processor to the tensors the backend returns for ``settings.features``.
-        text_encoder : TextEncoder | None
-            Text side of a joint image-text checkpoint; None for other backends.
-        use_assessment : UseAssessment | None
-            Assessment of the intended use; None when none was checked.
+    settings: EncoderSettings
+    image_processor: BaseImageProcessor
+    model: ModelRuntime
+    license: LicenseExpression
+    text_encoder: TextEncoder | None = None
 
-        Raises
-        ------
-        ValueError
-            If the model returns other tensors than the settings ask for.
-        """
-        self._layout: TensorLayout = settings.backend.checkpoint_loader.layout(settings.features)
+    def __post_init__(self) -> None:
         names: tuple[str, ...] = self._layout.tensor_names
-        if model.output_names != names:
+        if self.model.output_names != names:
             raise ValueError(
-                f"the image encoder must return {names}. got {model.output_names}. "
+                f"the image encoder must return {names}. got {self.model.output_names}. "
                 + "an export made by another version of this package must be made again."
             )
-        self.settings: EncoderSettings = settings
-        self.image_processor: BaseImageProcessor = image_processor
-        self.text_encoder: TextEncoder | None = text_encoder
-        self.use_assessment: UseAssessment | None = use_assessment
-        self._model: ModelRuntime = model
 
     @property
     def is_grid_shared(self) -> bool:
@@ -74,7 +69,7 @@ class ImageEncoder:
         bool
             False for SigLIP 2 NaFlex, which keeps the aspect ratio by giving each image its own grid.
         """
-        return "spatial_shapes" not in self._model.input_names
+        return "spatial_shapes" not in self.model.input_names
 
     @classmethod
     def from_models(
@@ -83,7 +78,7 @@ class ImageEncoder:
         image_model: ImageModel,
         image_processor: BaseImageProcessor,
         text_model: TextModel | None,
-        use_assessment: UseAssessment | None,
+        license: LicenseExpression,
     ) -> "ImageEncoder":
         """
         Run loaded models with PyTorch, on the device and precision of the settings.
@@ -98,8 +93,8 @@ class ImageEncoder:
             Resizing and normalization of the checkpoint.
         text_model : TextModel | None
             Text side of a joint image-text checkpoint, moved in place; None for other backends.
-        use_assessment : UseAssessment | None
-            Assessment of the intended use; None when none was checked.
+        license : LicenseExpression
+            License of the weights with the terms of their training datasets.
 
         Returns
         -------
@@ -113,11 +108,11 @@ class ImageEncoder:
         """
         runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
         return cls(
-            settings,
-            image_processor,
-            TorchModelRuntime(image_model, runtime, image_model.INPUT_NAMES, image_model.output_names),
-            None if text_model is None else TextEncoder.from_model(text_model, runtime),
-            use_assessment,
+            settings=settings,
+            image_processor=image_processor,
+            model=TorchModelRuntime(image_model, runtime, image_model.INPUT_NAMES, image_model.output_names),
+            text_encoder=None if text_model is None else TextEncoder.from_model(text_model, runtime),
+            license=license,
         )
 
     def encode(self, image: ImageInput) -> ImageFeatures[Float32Array]:
@@ -214,6 +209,10 @@ class ImageEncoder:
             raise ValueError("images must contain at least one image.")
         return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images)])
 
+    @cached_property
+    def _layout(self) -> TensorLayout:
+        return self.settings.backend.checkpoint_loader.layout(self.settings.features)
+
     def _batches(self, images: Iterable[torch.Tensor | ImageInput]) -> Iterator[list[Image.Image] | list[torch.Tensor]]:
         for chunk in batched(images, self.settings.execution.batch_size):
             tensors: list[torch.Tensor] = [image for image in chunk if isinstance(image, torch.Tensor)]
@@ -237,9 +236,9 @@ class ImageEncoder:
         features: BatchFeature = self.image_processor(
             images=images,
             return_tensors="pt",
-            device=self._model.tensor_device,
+            device=self.model.tensor_device,
         )
-        outputs: dict[str, torch.Tensor] = self._model.run_tensors(
-            self._model.select_inputs(cast(Mapping[str, torch.Tensor], features))
+        outputs: dict[str, torch.Tensor] = self.model.run_tensors(
+            self.model.select_inputs(cast(Mapping[str, torch.Tensor], features))
         )
         return self._layout.arrange({name: outputs[name].float() for name in self._layout.tensor_names})

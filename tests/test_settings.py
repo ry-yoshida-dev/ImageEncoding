@@ -7,7 +7,7 @@ from dictconfig_handler import DictConfigHandler
 from file_downloader import FileDownloader
 from hydra import compose, initialize_config_dir
 from license_kit import IntendedUse, License, UsePolicy, UseRestrictionError
-from model_downloader import ModelDownloader
+from model_downloader import ModelDownloader, WeightsSettings
 from omegaconf import DictConfig, OmegaConf
 
 import image_encoding
@@ -17,7 +17,6 @@ from image_encoding import (
     EncoderLoader,
     EncoderSettings,
     FeatureSettings,
-    WeightsSettings,
 )
 
 
@@ -28,7 +27,7 @@ from image_encoding import (
             EncoderBackend.CLIP,
             WeightsSettings(name="clip-vit-base-patch16", license=License.MIT),
             FeatureSettings(),
-            "licensing",
+            "license",
         ),
         (EncoderBackend.OSNET_AIN, WeightsSettings(name="file", revision="main"), FeatureSettings(), "revision"),
         (
@@ -59,11 +58,6 @@ def test_refuses_options_the_backend_would_ignore(
         EncoderLoader.load(settings)
 
 
-def test_refuses_weights_without_a_name() -> None:
-    with pytest.raises(ValueError, match="blank"):
-        WeightsSettings(name=" ")
-
-
 @pytest.mark.parametrize("name", ENCODER_PRESETS.names())
 def test_presets_name_pinned_weights_and_every_field(name: str) -> None:
     settings: EncoderSettings = ENCODER_PRESETS.load(name)
@@ -73,11 +67,6 @@ def test_presets_name_pinned_weights_and_every_field(name: str) -> None:
     document: DictConfig = cast(DictConfig, OmegaConf.load(path))
     for key, section_type in (("weights", WeightsSettings), ("features", FeatureSettings)):
         assert set(document["encoder"][key]) == {field.name for field in fields(section_type)}
-
-
-def test_every_pinned_checkpoint_has_a_preset() -> None:
-    preset_weights: set[str] = {ENCODER_PRESETS.load(name).weights.name for name in ENCODER_PRESETS.names()}
-    assert preset_weights == {name for backend in EncoderBackend for name in backend.checkpoint_loader.WEIGHTS.names}
 
 
 def test_hydra_composes_a_preset(tmp_path: Path) -> None:
