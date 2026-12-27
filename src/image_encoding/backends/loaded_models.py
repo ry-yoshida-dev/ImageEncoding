@@ -15,7 +15,7 @@ class LoadedModels:
     Attributes
     ----------
     image_model : ImageModel
-        Image side of the checkpoint.
+        Image side of the checkpoint, returning the features it was loaded for.
     image_processor : BaseImageProcessor
         Resizing and normalization the checkpoint was trained with.
     text_model : TextModel | None

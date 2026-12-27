@@ -4,9 +4,10 @@ from typing import override
 
 import torch
 
-from ...model_interfaces.image import ImageModel, ImageModelInput
+from ...features import FeatureKind, FeatureLayout
+from ...model_interfaces.image import ImageModel, ImageModelInput, ImageModelOutput
+from .class_token_layer_output import ClassTokenLayerOutput
 from .layer_output import TokenLayerOutput
-from .output import TokenModelOutput
 
 
 class TokenImageModel(ImageModel):
@@ -15,11 +16,12 @@ class TokenImageModel(ImageModel):
     tokens are local, and register tokens, which hold no location, are left out.
 
     The last layer is read after the final layer norm, applied to every token, so that local features share the scale
-    of the class token. By default the head is that class token, and there is no joint image-text space.
+    of the class token. By default the head is that class token, so the model adds no vector of its own.
     """
 
     def __init__(
         self,
+        layout: FeatureLayout,
         *,
         block_count: int,
         patch_size: int | list[int] | tuple[int, int],
@@ -29,6 +31,8 @@ class TokenImageModel(ImageModel):
         """
         Parameters
         ----------
+        layout : FeatureLayout
+            Features to return.
         block_count : int
             Number of transformer blocks.
         patch_size : int | list[int] | tuple[int, int]
@@ -39,18 +43,12 @@ class TokenImageModel(ImageModel):
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.
         """
-        super().__init__()
-        self._block_count: int = block_count
+        super().__init__(layout, layer_count=block_count + 1)
         self._patch_shape: tuple[int, int] = (
             (patch_size, patch_size) if isinstance(patch_size, int) else (patch_size[0], patch_size[1])
         )
         self._leading_token_count: int = leading_token_count
         self._is_layer_normalized: bool = is_layer_normalized
-
-    @property
-    @override
-    def layer_count(self) -> int:
-        return self._block_count + 1
 
     @abstractmethod
     def _layer_tokens(
@@ -67,18 +65,12 @@ class TokenImageModel(ImageModel):
         Apply the layer norm the model applies after its last block.
         """
 
-    def _head(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> torch.Tensor:
+    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[FeatureKind, torch.Tensor]:
         """
-        Global features of the normalized last layer, shape (B, D); the class token unless a backend pools otherwise.
+        Vectors the model pools itself from the normalized last layer, as in ``ImageModelOutput.heads``; none unless a
+        backend pools its own.
         """
-        return tokens[:, 0]
-
-    def _embedding(self, tokens: torch.Tensor, mask: torch.Tensor | None, head: torch.Tensor) -> torch.Tensor | None:
-        """
-        Image embeddings in the joint image-text space, shape (B, E), from the normalized last layer or its head; None
-        without such a space.
-        """
-        return None
+        return {}
 
     def _patch_mask(self, inputs: Mapping[ImageModelInput, torch.Tensor]) -> torch.Tensor | None:
         """
@@ -94,25 +86,22 @@ class TokenImageModel(ImageModel):
         return pixel_values.shape[-2] // self._patch_shape[0], pixel_values.shape[-1] // self._patch_shape[1]
 
     @override
-    def forward(self, inputs: Mapping[ImageModelInput, torch.Tensor], layers: tuple[int, ...]) -> TokenModelOutput:
+    def _run(self, inputs: Mapping[ImageModelInput, torch.Tensor], layers: tuple[int, ...]) -> ImageModelOutput:
         tokens, states = self._layer_tokens(inputs, layers)
         grid_shape: tuple[int, int] = self._grid_shape(inputs)
         mask: torch.Tensor | None = self._patch_mask(inputs)
-        head: torch.Tensor = self._head(tokens, mask)
-        return TokenModelOutput(
+        return ImageModelOutput(
             last=self._layer(tokens, grid_shape, mask),
             layers=tuple(
                 self._layer(self._final_norm(state) if self._is_layer_normalized else state, grid_shape, mask)
                 for state in states
             ),
-            head=head,
-            embedding=self._embedding(tokens, mask, head),
+            heads=self._heads(tokens, mask),
         )
 
     def _layer(self, tokens: torch.Tensor, grid_shape: tuple[int, int], mask: torch.Tensor | None) -> TokenLayerOutput:
-        return TokenLayerOutput(
-            class_token=tokens[:, 0] if self._leading_token_count > 0 else None,
-            patch_tokens=tokens[:, self._leading_token_count :],
-            grid_shape=grid_shape,
-            mask=None if mask is None else mask.bool(),
-        )
+        patch_tokens: torch.Tensor = tokens[:, self._leading_token_count :]
+        padding: torch.Tensor | None = None if mask is None else mask.bool()
+        if self._leading_token_count == 0:
+            return TokenLayerOutput(patch_tokens, grid_shape, padding)
+        return ClassTokenLayerOutput(patch_tokens, grid_shape, padding, class_token=tokens[:, 0])

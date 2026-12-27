@@ -2,7 +2,7 @@
 
 ## Overview
 
-`EncoderSettings` builds an `ImageEncoder`: the backend loads the models of a checkpoint, `features` turns their layers into global and local features, and a runtime of `inference_engine` runs the result. CLIP and SigLIP also get a `TextEncoder`.
+`EncoderSettings` builds an `ImageEncoder`: the backend loads the models of a checkpoint, its image model returns the features the settings ask for, and a runtime of `inference_engine` runs the result. CLIP and SigLIP also get a `TextEncoder`.
 
 ## Components
 
@@ -16,7 +16,7 @@
 | [score_activation.py](./score_activation.py) | `ScoreActivation`, whether logits become scores by softmax or sigmoid. |
 | [backends/](./backends/README.md) | The model implementations, CNNs and Vision Transformers. |
 | [model_interfaces/](./model_interfaces/README.md) | The base classes of image and text models, and what they take and return. |
-| [features/](./features/README.md) | Which features are taken from a model, and the result holding them. |
+| [features/](./features/README.md) | Which features the settings ask for, and the result holding them, with a type per family of models. |
 | [export/](./export/README.md) | Exports to ONNX, for ONNX Runtime and Triton. |
 | [config/](./config/README.md) | YAML presets. |
 | [cli/](./cli/README.md) | The `image-encode` command. |

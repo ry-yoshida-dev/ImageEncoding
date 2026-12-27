@@ -57,6 +57,7 @@ class EncoderExporter:
             settings.weights,
             settings.weights_license,
             ModelDownloader() if model_downloader is None else model_downloader,
+            settings.features,
         )
         source: EncoderOnnxSource = EncoderOnnxSource(settings=settings, loaded=loaded)
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings

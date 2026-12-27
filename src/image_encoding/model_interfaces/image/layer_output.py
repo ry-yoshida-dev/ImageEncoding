@@ -1,14 +1,17 @@
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from typing import ClassVar
 
 import torch
 
+from ...features import FeatureKind
+
 
 class LayerOutput(ABC):
     """
-    One layer of an image model, in the form of its family, which knows its local features and how to pool them.
+    One layer of an image model, in the form of its family, which knows its arrays and how to pool them.
 
-    Every result is float32.
+    Every pooled vector is float32.
 
     Attributes
     ----------
@@ -19,14 +22,15 @@ class LayerOutput(ABC):
     GENERALIZED_MEAN_MINIMUM: ClassVar[float] = 1e-6
 
     @abstractmethod
-    def local_feature(self) -> torch.Tensor:
+    def tensors(self) -> Mapping[FeatureKind, torch.Tensor]:
         """
-        Features at each location of the image grid.
+        Arrays the layer holds.
 
         Returns
         -------
-        torch.Tensor
-            Local features, channel first, shape (B, D, h, w).
+        Mapping[FeatureKind, torch.Tensor]
+            Feature map of a CNN, or patch tokens and any class token of a Vision Transformer, in the shapes of
+            ``FeatureKind``.
         """
 
     @abstractmethod

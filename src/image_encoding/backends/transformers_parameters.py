@@ -7,6 +7,7 @@ from license_kit import License, UseAssessment
 from model_downloader import ModelDownloader, TransformersLocation
 from model_loader.transformers import TransformersLoader
 
+from ..features import FeatureExtraction, FeatureLayout
 from .loaded_models import LoadedModels
 from .parameters import EncoderParameters
 
@@ -33,7 +34,13 @@ class TransformersParameters(EncoderParameters):
     is_pickle_allowed: bool = False
 
     @override
-    def load(self, weights: str, weights_license: License | None, model_downloader: ModelDownloader) -> LoadedModels:
+    def load(
+        self,
+        weights: str,
+        weights_license: License | None,
+        model_downloader: ModelDownloader,
+        features: FeatureExtraction,
+    ) -> LoadedModels:
         location: TransformersLocation = model_downloader.locate(
             self.WEIGHTS, weights, licensing=weights_license, revision=self.revision
         )
@@ -42,10 +49,13 @@ class TransformersParameters(EncoderParameters):
                 location.keywords, is_pickle_allowed=self.is_pickle_allowed and location.weights is None
             ),
             location.assessment,
+            self.layout(features),
         )
 
     @abstractmethod
-    def _load(self, loader: TransformersLoader, use_assessment: UseAssessment | None) -> LoadedModels:
+    def _load(
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+    ) -> LoadedModels:
         """
         Load the models of a checkpoint whose use has been checked, after checking its architecture.
         """

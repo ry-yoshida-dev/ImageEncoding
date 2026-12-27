@@ -6,9 +6,9 @@ from .kind import FeatureKind
 @dataclass(frozen=True)
 class FeatureOutput:
     """
-    One output of the image encoder: which feature of which layer.
+    One output of the image model: which feature of which layer.
 
-    ``FeatureExtraction.outputs`` lists them in output order; ``FeatureExtractor`` computes that list and
+    ``FeatureLayout.outputs`` lists them in output order; the image model computes that list and
     ``ImageFeatures`` is read from it.
 
     Attributes
@@ -30,6 +30,6 @@ class FeatureOutput:
         Returns
         -------
         str
-            The kind, such as ``global_feature``, led by ``layer_<layer>_`` for an intermediate layer.
+            The kind, such as ``class_token``, led by ``layer_<layer>_`` for an intermediate layer.
         """
         return self.kind.value if self.layer is None else f"layer_{self.layer}_{self.kind.value}"

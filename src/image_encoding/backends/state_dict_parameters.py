@@ -8,6 +8,7 @@ from license_kit import License, UseAssessment
 from model_downloader import DownloadedModel, ModelDownloader
 from model_loader import StateDictLoader
 
+from ..features import FeatureExtraction, FeatureLayout
 from .loaded_models import LoadedModels
 from .parameters import EncoderParameters
 
@@ -22,13 +23,21 @@ class StateDictParameters(EncoderParameters):
     """
 
     @override
-    def load(self, weights: str, weights_license: License | None, model_downloader: ModelDownloader) -> LoadedModels:
+    def load(
+        self,
+        weights: str,
+        weights_license: License | None,
+        model_downloader: ModelDownloader,
+        features: FeatureExtraction,
+    ) -> LoadedModels:
         model: DownloadedModel = model_downloader.resolve(self.WEIGHTS, weights, licensing=weights_license)
         loader: StateDictLoader = StateDictLoader(is_legacy_format_allowed=model.weights is not None)
-        return self._load(loader.load(model.path), model.assessment)
+        return self._load(loader.load(model.path), model.assessment, self.layout(features))
 
     @abstractmethod
-    def _load(self, state: Mapping[str, torch.Tensor], use_assessment: UseAssessment | None) -> LoadedModels:
+    def _load(
+        self, state: Mapping[str, torch.Tensor], use_assessment: UseAssessment | None, layout: FeatureLayout
+    ) -> LoadedModels:
         """
         Build the models from the parameters of a checkpoint whose use has been checked.
         """

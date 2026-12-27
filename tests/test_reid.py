@@ -18,7 +18,6 @@ from image_encoding import (
     FeatureExtraction,
     ImageEncoder,
     ImageFeatures,
-    LayerFeatures,
 )
 from image_encoding.backends.cnn.osnet_ain.weights import OSNET_AIN_WEIGHTS
 
@@ -68,10 +67,8 @@ def test_osnet_ain_layers_are_its_stages(tmp_path: Path) -> None:
     settings: EncoderSettings = _settings(
         EncoderBackend.OSNET_AIN, reference.state_dict(), tmp_path, FeatureExtraction(layers=(0, 1, 2, 3, 4))
     )
-    layers: tuple[LayerFeatures[Float32Array], ...] = settings.build().encode_images(random_images((128, 256))).layers
-    shapes: list[tuple[int, ...] | None] = [
-        None if layer.local_feature is None else layer.local_feature.shape[1:] for layer in layers
-    ]
+    features: ImageFeatures[Float32Array] = settings.build().encode_images(random_images((128, 256)))
+    shapes: list[tuple[int, ...]] = [layer.local_feature.shape[1:] for layer in features.layers.values()]
     assert shapes == [(64, 64, 32), (256, 64, 32), (384, 32, 16), (512, 16, 8), (512, 16, 8)]
 
 
@@ -92,8 +89,8 @@ def test_clip_reid_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
         expected: torch.Tensor = torch.cat([last[:, 0], projected[:, 0]], dim=1)
         normalized: torch.Tensor = reference.get_submodule("ln_post")(before_last)
     assert_close(features.global_feature, expected, 1e-5)
-    assert_close(features.local_feature, last[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
-    assert_close(features.layer(11).local_feature, normalized[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
+    assert_close(features.local_feature_map, last[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
+    assert_close(features.layer(11).local_feature_map, normalized[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
     assert_close(pixels, _reference_pixels(images, [0.5] * 3, [0.5] * 3), 1.01 / 255 / 0.5)
 
 

@@ -3,6 +3,7 @@ from typing import override
 
 import torch
 
+from ...features import FeatureKind
 from ...model_interfaces.image import LayerOutput
 
 
@@ -20,8 +21,8 @@ class FeatureMapLayerOutput(LayerOutput):
     feature_map: torch.Tensor
 
     @override
-    def local_feature(self) -> torch.Tensor:
-        return self.feature_map.float()
+    def tensors(self) -> dict[FeatureKind, torch.Tensor]:
+        return {FeatureKind.FEATURE_MAP: self.feature_map}
 
     @override
     def mean(self) -> torch.Tensor:

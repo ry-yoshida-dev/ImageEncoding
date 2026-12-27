@@ -128,13 +128,14 @@ def test_transformer_layers_split_into_class_token_and_grid(
     leading: int = 1 + architecture.register_count if is_class_token_included else 0
     side: int = IMAGE_SIZE // PATCH_SIZE
     for tokens, local_feature in zip(
-        [last, *requested], [features.local_feature, *(layer.local_feature for layer in features.layers)], strict=True
+        [last, *requested],
+        [features.local_feature_map, *(layer.local_feature_map for layer in features.layers.values())],
+        strict=True,
     ):
-        assert local_feature is not None
         for row in range(side):
             for column in range(side):
                 assert_close(local_feature[:, :, row, column], tokens[:, leading + row * side + column], 1e-5)
-    for tokens, layer in zip(requested, features.layers, strict=True):
+    for tokens, layer in zip(requested, features.layers.values(), strict=True):
         expected: torch.Tensor = tokens[:, 0] if is_class_token_included else tokens.mean(dim=1)
         assert_close(layer.global_feature, expected, 1e-5)
     if is_class_token_included:
@@ -145,7 +146,7 @@ def test_transformer_layers_split_into_class_token_and_grid(
 def test_joint_embeddings_are_those_of_the_model(architecture: TinyArchitecture, tmp_path: Path) -> None:
     encoder: ImageEncoder = tiny_settings(architecture, tmp_path).build()
     texts: list[str] = ["a photo of a cat", "dog"]
-    embedding: Float32Array | None = encoder.encode_images(random_images(*IMAGE_SIZES)).embedding
+    embedding: Float32Array = encoder.encode_images(random_images(*IMAGE_SIZES)).embedding
     assert encoder.text_encoder is not None
     text_embeddings: Float32Array = encoder.text_encoder.encode(texts)
     model: PreTrainedModel = tiny_model(architecture).eval()
@@ -169,10 +170,9 @@ def test_joint_embeddings_are_those_of_the_model(architecture: TinyArchitecture,
 @pytest.mark.parametrize("architecture", [a for a in TinyArchitecture if a.is_joint])
 def test_patch_mean_ignores_attention_and_padding(architecture: TinyArchitecture, tmp_path: Path) -> None:
     settings: EncoderSettings = tiny_settings(architecture, tmp_path, parameters={"embedding_pooling": "patch_mean"})
-    embedding: Float32Array | None = settings.build().encode_images(random_images(*IMAGE_SIZES)).embedding
+    embedding: Float32Array = settings.build().encode_images(random_images(*IMAGE_SIZES)).embedding
     model: PreTrainedModel = tiny_model(architecture).eval()
     pixels: dict[str, torch.Tensor] = _pixels(architecture)
-    assert embedding is not None
     with torch.inference_mode():
         if isinstance(model, (CLIPModel, MetaClip2Model)):
             tokens: torch.Tensor = _final_norm(model)(

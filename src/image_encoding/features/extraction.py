@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 
 from .global_pooling import GlobalPooling
-from .kind import FeatureKind
-from .output import FeatureOutput
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -62,27 +60,3 @@ class FeatureExtraction:
             True when either pooling is ``CLASS_TOKEN``.
         """
         return GlobalPooling.CLASS_TOKEN in (self.global_pooling, self.layer_global_pooling)
-
-    def outputs(self, is_embedding_included: bool) -> tuple[FeatureOutput, ...]:
-        """
-        List the outputs of the image encoder, in output order.
-
-        Parameters
-        ----------
-        is_embedding_included : bool
-            Whether the model embeds images into a joint image-text space.
-
-        Returns
-        -------
-        tuple[FeatureOutput, ...]
-            Global feature, local feature and embedding of the last layer, then the global and local feature of each
-            requested layer, each when it is returned.
-        """
-        kinds: list[FeatureKind] = [FeatureKind.GLOBAL_FEATURE]
-        if self.is_local_included:
-            kinds.append(FeatureKind.LOCAL_FEATURE)
-        last: list[FeatureKind] = [*kinds, FeatureKind.EMBEDDING] if is_embedding_included else kinds
-        return (
-            *(FeatureOutput(kind) for kind in last),
-            *(FeatureOutput(kind, layer) for layer in self.layers for kind in kinds),
-        )

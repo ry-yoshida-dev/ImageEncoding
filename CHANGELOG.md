@@ -31,9 +31,22 @@ the API.
   ONNX and Triton exports of `convolutional` and `vision_transformer` must be made again.
 - **Breaking:** `exports` is `export`, with everything specific to ONNX in `export/onnx/`, and `exports.graph_role.GraphRole` is
   `export.ModelRole`. `EncoderExporter` is still imported from `image_encoding`; its export steps are now those of
-  InferenceEngine. The `graph` argument of `ImageEncoder` and `TextEncoder` is `model`. Existing exports load unchanged.
-- **Breaking:** `LayerOutput` is the base of `FeatureMapLayerOutput` for CNNs and `TokenLayerOutput` for Vision
-  Transformers, which pool their own layers, and only `TokenModelOutput` holds an embedding.
+  InferenceEngine. The `graph` argument of `ImageEncoder` and `TextEncoder` is `model`.
+- **Breaking:** a CNN and a Vision Transformer return different types, which hold what each model yields. `ImageFeatures.last`
+  is `CnnFeatures` with `feature_map`, or `ClassTokenFeatures` with `class_token` and `patch_tokens`; models that pool in their
+  own way, such as SigLIP, ConvNeXt and the person re-identification models, hold that vector too (`PooledTokenFeatures`,
+  `PooledCnnFeatures`). `global_feature` and `local_feature` read all of them by their meaning:
+  - `local_feature` of a Vision Transformer is its patch tokens, shape (B, N, D). `local_feature_map` is the former
+    channel-first grid, shape (B, D, h, w), for every model.
+  - `local_feature` and `embedding` are never None: they raise a `ValueError` where the settings leave local features out or
+    the model has no joint space.
+  - `ImageFeatures.layers` maps layer numbers to features, and `LayerFeatures` no longer has `layer`.
+  - `image-encode` writes `local_feature_map` instead of `local_feature`, in the same shape.
+- **Breaking:** `FeatureExtractor` is part of `ImageModel`, which goes from pixels to the features it is loaded for, and is what
+  PyTorch runs and ONNX exports. `EncoderParameters.load` takes the `features` of the settings. `FeatureLayout.outputs`
+  replaces `FeatureExtraction.outputs`.
+- **Breaking:** exported image encoders return the arrays above, so exports with local features or intermediate layers must be made
+  again.
 
 ## [0.1.0] - 2026-12-27
 

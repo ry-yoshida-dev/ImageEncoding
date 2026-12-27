@@ -9,6 +9,7 @@ from PIL.Image import Resampling
 from transformers import ViTImageProcessor
 from transformers.utils.constants import IMAGENET_STANDARD_MEAN, IMAGENET_STANDARD_STD
 
+from ....features import FeatureLayout, GlobalPooling, ModelFamily
 from ...loaded_models import LoadedModels
 from ...state_dict_parameters import StateDictParameters
 from .model import ClipReidImageModel
@@ -30,15 +31,19 @@ class ClipReidParameters(StateDictParameters):
     """
 
     WEIGHTS: ClassVar[ModelCatalog] = CLIP_REID_WEIGHTS
+    FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
+    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.HEAD
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = True
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = False
 
     is_layer_normalized: bool = True
 
     @override
-    def _load(self, state: Mapping[str, torch.Tensor], use_assessment: UseAssessment | None) -> LoadedModels:
+    def _load(
+        self, state: Mapping[str, torch.Tensor], use_assessment: UseAssessment | None, layout: FeatureLayout
+    ) -> LoadedModels:
         return LoadedModels(
-            image_model=ClipReidImageModel.from_state(state, self.is_layer_normalized),
+            image_model=ClipReidImageModel.from_state(state, layout, self.is_layer_normalized),
             image_processor=ViTImageProcessor(
                 size={"height": 256, "width": 128},
                 resample=Resampling.BILINEAR,

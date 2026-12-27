@@ -2,9 +2,9 @@
 
 ## Overview
 
-`image_encoding` turns images into features with public deep learning models. Every model returns the same result: a **global feature** and a grid of **local features** per image, from the last layer and from any intermediate layer, and, for CLIP and SigLIP, an **embedding** in the joint space that texts are embedded into too.
+`image_encoding` turns images into features with public deep learning models. Every model answers to the same names: a **global feature** and **local features** per image, from the last layer and from any intermediate layer, and, for CLIP and SigLIP, an **embedding** in the joint space that texts are embedded into too.
 
-CNNs and Vision Transformers yield their layers differently: a CNN layer is a feature map, a Vision Transformer layer a sequence of a class token, register tokens and patch tokens. Each backend brings its layers into one form:
+CNNs and Vision Transformers hold different arrays, so their results have different types: a CNN layer is a feature map, a Vision Transformer layer a class token and patch tokens. `global_feature` and `local_feature` read either by its meaning:
 
 | `backend` | Models | Global feature of the last layer (`head`) | Local features | Text |
 | --------- | ------ | ----------------------------------------- | -------------- | ---- |
@@ -40,8 +40,10 @@ from image_encoding import ENCODER_PRESETS, FeatureExtraction, GlobalPooling
 settings = ENCODER_PRESETS.load("dino/v2_base")
 settings = replace(settings, features=FeatureExtraction(layers=(4, 8), layer_global_pooling=GlobalPooling.CLASS_TOKEN))
 features = settings.build().encode_images(images)
-features.global_feature  # (B, 768)
-features.local_feature  # (B, 768, 16, 16)
+features.global_feature  # (B, 768), the class token
+features.local_feature  # (B, 256, 768), the patch tokens
+features.local_feature_map  # (B, 768, 16, 16), on the image grid for every model
+features.last  # ClassTokenFeatures, with class_token, patch_tokens and grid_shape
 features.layer(8).global_feature  # (B, 768)
 ```
 

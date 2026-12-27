@@ -3,21 +3,19 @@ from typing import override
 
 import torch
 
+from ...features import FeatureKind
 from ...model_interfaces.image import LayerOutput
 
 
 @dataclass(frozen=True, eq=False)
 class TokenLayerOutput(LayerOutput):
     """
-    One layer of a Vision Transformer: patch tokens, which are local, and the class token, which is global.
+    One layer of a Vision Transformer without a class token, such as SigLIP: patch tokens, which are local.
 
-    The patch tokens are pooled as a sequence, leaving out padding, and laid out on the image grid only as local
-    features.
+    The patch tokens are pooled as a sequence, leaving out padding, and laid out on the image grid only when returned.
 
     Attributes
     ----------
-    class_token : torch.Tensor | None
-        Class token, shape (B, D); None for models without one, such as SigLIP.
     patch_tokens : torch.Tensor
         Patch tokens, row by row of the grid, shape (B, N, D).
     grid_shape : tuple[int, int]
@@ -26,15 +24,14 @@ class TokenLayerOutput(LayerOutput):
         True for a patch and False for padding, shape (B, N); None when images are not padded.
     """
 
-    class_token: torch.Tensor | None
     patch_tokens: torch.Tensor
     grid_shape: tuple[int, int]
     mask: torch.Tensor | None
 
     @override
-    def local_feature(self) -> torch.Tensor:
+    def tensors(self) -> dict[FeatureKind, torch.Tensor]:
         batch_size, _, width = self.patch_tokens.shape
-        return self.patch_tokens.float().transpose(1, 2).reshape(batch_size, width, *self.grid_shape)
+        return {FeatureKind.PATCH_TOKENS: self.patch_tokens.reshape(batch_size, *self.grid_shape, width)}
 
     @override
     def mean(self) -> torch.Tensor:

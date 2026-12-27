@@ -11,7 +11,7 @@ from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
 
 from .backends import LoadedModels
-from .features import FeatureExtractor, FeatureOutput, ImageFeatures
+from .features import FeatureLayout, FeatureOutput, ImageFeatures
 from .model_interfaces.image import ImageModelInput
 from .settings import EncoderSettings
 from .text_encoder import TextEncoder
@@ -42,7 +42,7 @@ class ImageEncoder:
         image_processor : BaseImageProcessor
             Resizing and normalization of the checkpoint.
         model : ModelRuntime
-            Model from the arrays of the processor to the outputs of ``settings.features``.
+            Model from the arrays of the processor to the outputs of ``settings.feature_layout``.
         text_encoder : TextEncoder | None
             Text side of a joint image-text checkpoint; None for other backends.
         use_assessment : UseAssessment | None
@@ -53,12 +53,14 @@ class ImageEncoder:
         ValueError
             If the model returns other outputs than the settings ask for.
         """
-        self._outputs: tuple[FeatureOutput, ...] = settings.features.outputs(
-            settings.backend_parameters.IS_JOINT_SPACE_INCLUDED
-        )
+        self._layout: FeatureLayout = settings.feature_layout
+        self._outputs: tuple[FeatureOutput, ...] = self._layout.outputs
         names: tuple[str, ...] = tuple(output.name for output in self._outputs)
         if model.output_names != names:
-            raise ValueError(f"the image encoder must return {names}. got {model.output_names}")
+            raise ValueError(
+                f"the image encoder must return {names}. got {model.output_names}. "
+                + "an export made by another version of this package must be made again."
+            )
         self.settings: EncoderSettings = settings
         self.image_processor: BaseImageProcessor = image_processor
         self.text_encoder: TextEncoder | None = text_encoder
@@ -96,21 +98,16 @@ class ImageEncoder:
 
         Raises
         ------
-        IndexError
-            If ``settings.features`` requests a layer the model does not have.
         ValueError
-            If local features are requested of a model whose images have grids of different shapes.
+            If the models were loaded for other features than those of the settings.
         """
         runtime: TorchRuntime = TorchRuntime(settings.device, settings.precision)
-        extractor: FeatureExtractor = FeatureExtractor(
-            models.image_model,
-            settings.features,
-            settings.features.outputs(settings.backend_parameters.IS_JOINT_SPACE_INCLUDED),
-        )
         return cls(
             settings,
             models.image_processor,
-            TorchModelRuntime(extractor, runtime, extractor.input_names, extractor.output_names),
+            TorchModelRuntime(
+                models.image_model, runtime, models.image_model.input_names, models.image_model.output_names
+            ),
             None if models.text_model is None else TextEncoder.from_model(models.text_model, runtime),
             models.use_assessment,
         )
@@ -237,4 +234,4 @@ class ImageEncoder:
         outputs: dict[str, torch.Tensor] = self._model.run_tensors(
             self._model.select_inputs(cast(Mapping[str, torch.Tensor], features))
         )
-        return ImageFeatures.from_outputs({output: outputs[output.name].float() for output in self._outputs})
+        return self._layout.arrange({output: outputs[output.name].float() for output in self._outputs})

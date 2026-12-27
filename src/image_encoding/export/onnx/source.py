@@ -9,7 +9,8 @@ from PIL import Image
 from transformers import BatchFeature
 
 from ...backends import LoadedModels
-from ...features import FeatureExtractor, FeatureKind
+from ...features import FeatureKind
+from ...model_interfaces.image import ImageModel
 from ...model_interfaces.text import TextModel
 from ...settings import EncoderSettings
 from ..manifest import ImageEncoderManifest
@@ -23,7 +24,7 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
     What is exported of a loaded checkpoint, whatever its backend: the image encoder, and the text encoder of a joint
     image-text checkpoint.
 
-    The image encoder is ``FeatureExtractor``, the module PyTorch runs, with the features of the settings baked in.
+    The image encoder is the ``ImageModel``, the module PyTorch runs, with the features of the settings baked in.
     The image processor, the tokenizer and the manifest of the text encoder are saved with them.
 
     Attributes
@@ -121,19 +122,15 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
         )
 
     def _image_encoder(self) -> OnnxModelSource:
-        extractor: FeatureExtractor = FeatureExtractor(
-            self.loaded.image_model,
-            self.settings.features,
-            self.settings.features.outputs(self.settings.backend_parameters.IS_JOINT_SPACE_INCLUDED),
-        )
+        model: ImageModel = self.loaded.image_model
         features: BatchFeature = self.loaded.image_processor(
             images=[Image.new("RGB", (64, 64)) for _ in range(self.PROBE_COUNT)], return_tensors="pt"
         )
         # Weights published in half precision are loaded as such, while exported models take and return float32.
         return OnnxModelSource(
-            module=extractor.float(),
-            example_inputs={name: features[name] for name in extractor.input_names},
-            output_names=extractor.output_names,
+            module=model.float(),
+            example_inputs={name: features[name] for name in model.input_names},
+            output_names=model.output_names,
         )
 
     def _text_encoder(self, model: TextModel) -> OnnxModelSource:

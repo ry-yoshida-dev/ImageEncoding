@@ -4,6 +4,7 @@ from typing import override
 import torch
 from transformers.modeling_outputs import BaseModelOutput
 
+from ...features import FeatureLayout
 from ...model_interfaces.image import ImageModelInput
 from .token_model import TokenImageModel
 
@@ -18,6 +19,7 @@ class TransformersImageModel(TokenImageModel):
         self,
         vision_model: torch.nn.Module,
         final_norm: torch.nn.Module,
+        layout: FeatureLayout,
         *,
         block_count: int,
         patch_size: int | list[int] | tuple[int, int],
@@ -31,6 +33,8 @@ class TransformersImageModel(TokenImageModel):
             Loaded Vision Transformer.
         final_norm : torch.nn.Module
             The layer norm ``vision_model`` applies after its last block.
+        layout : FeatureLayout
+            Features to return.
         block_count : int
             Number of transformer blocks.
         patch_size : int | list[int] | tuple[int, int]
@@ -41,6 +45,7 @@ class TransformersImageModel(TokenImageModel):
             Whether the final layer norm is applied to the requested layers too.
         """
         super().__init__(
+            layout,
             block_count=block_count,
             patch_size=patch_size,
             leading_token_count=leading_token_count,

@@ -4,6 +4,7 @@ from typing import override
 import torch
 from transformers import CLIPModel, MetaClip2Model
 
+from ....features import FeatureKind, FeatureLayout
 from ....model_interfaces.image import ImageModelInput
 from ..transformers_model import TransformersImageModel
 from .embedding_pooling import ClipEmbeddingPooling
@@ -18,13 +19,20 @@ class ClipImageModel(TransformersImageModel):
     """
 
     def __init__(
-        self, model: CLIPModel | MetaClip2Model, *, is_layer_normalized: bool, embedding_pooling: ClipEmbeddingPooling
+        self,
+        model: CLIPModel | MetaClip2Model,
+        layout: FeatureLayout,
+        *,
+        is_layer_normalized: bool,
+        embedding_pooling: ClipEmbeddingPooling,
     ) -> None:
         """
         Parameters
         ----------
         model : CLIPModel | MetaClip2Model
             Loaded dual encoder.
+        layout : FeatureLayout
+            Features to return.
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.
         embedding_pooling : ClipEmbeddingPooling
@@ -33,6 +41,7 @@ class ClipImageModel(TransformersImageModel):
         super().__init__(
             model.vision_model,
             model.vision_model.post_layernorm,
+            layout,
             block_count=int(model.vision_model.config.num_hidden_layers),
             patch_size=model.vision_model.embeddings.patch_embedding.kernel_size[0],
             leading_token_count=1,
@@ -49,12 +58,11 @@ class ClipImageModel(TransformersImageModel):
         return self._final_norm(tokens), states
 
     @override
-    def _embedding(self, tokens: torch.Tensor, mask: torch.Tensor | None, head: torch.Tensor) -> torch.Tensor:
+    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[FeatureKind, torch.Tensor]:
         pooled: torch.Tensor
         match self._embedding_pooling:
             case ClipEmbeddingPooling.CLASS_TOKEN:
-                pooled = head
+                pooled = tokens[:, 0]
             case ClipEmbeddingPooling.PATCH_MEAN:
                 pooled = tokens[:, 1:].mean(dim=1)
-        embedding: torch.Tensor = self._projection(pooled)
-        return embedding
+        return {FeatureKind.EMBEDDING: self._projection(pooled)}

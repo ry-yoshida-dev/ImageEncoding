@@ -7,7 +7,7 @@ from license_kit import License
 from model_downloader import ModelDownloader
 
 from .backends import EncoderBackend, EncoderParameters
-from .features import FeatureExtraction
+from .features import FeatureExtraction, FeatureLayout
 
 if TYPE_CHECKING:
     from .encoder import ImageEncoder
@@ -80,6 +80,18 @@ class EncoderSettings(RuntimeSettings):
                 f"{self.backend} layers have no class token; pool by head, mean, max or generalized_mean instead."
             )
 
+    @property
+    def feature_layout(self) -> FeatureLayout:
+        """
+        Arrays the image model returns for these settings, and the result they are arranged in.
+
+        Returns
+        -------
+        FeatureLayout
+            Layout of ``features`` for the family of the backend.
+        """
+        return self.backend_parameters.layout(self.features)
+
     def build(self, model_downloader: ModelDownloader | None = None) -> "ImageEncoder":
         """
         Load the encoder of these settings.
@@ -120,7 +132,7 @@ class EncoderSettings(RuntimeSettings):
 
                 return ImageEncoder.from_models(
                     self,
-                    self.backend_parameters.load(self.weights, self.weights_license, downloader),
+                    self.backend_parameters.load(self.weights, self.weights_license, downloader, self.features),
                 )
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
                 from .export import EncoderExportLoader

@@ -4,8 +4,7 @@ from dataclasses import dataclass
 import torch
 from array_type import Float32Array
 
-from .kind import FeatureKind
-from .layer_result import LayerFeatures
+from .layers import LayerFeatures
 from .output import FeatureOutput
 
 
@@ -15,26 +14,83 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
     Features of a sequence of images, one row per image in the order given.
 
     ``ImageFeatures[Float32Array]`` holds NumPy arrays on the host, and ``ImageFeatures[torch.Tensor]`` float32 tensors
-    on the device the model returned them on, for pipelines whose next stage runs there.
+    on the device the model returned them on, for pipelines whose next stage runs there. ``global_feature`` and
+    ``local_feature`` are those of the last layer; ``last`` holds the arrays they come from, a feature map for a CNN and
+    tokens for a Vision Transformer.
 
     Attributes
     ----------
-    global_feature : ArrayT
-        Global features of the last layer, shape (B, D), pooled as the settings say.
-    local_feature : ArrayT | None
-        Local features of the last layer on the image grid, channel first, shape (B, D, h, w); None when the settings
-        leave local features out.
-    embedding : ArrayT | None
-        Image embeddings in the joint image-text space, shape (B, E), comparable with ``TextEncoder`` embeddings;
-        None for backends without a text model.
-    layers : tuple[LayerFeatures[ArrayT], ...]
-        Features of the requested intermediate layers, in the order the settings list them.
+    last : LayerFeatures[ArrayT]
+        Features of the last layer, in the type of the family of the model.
+    layers : Mapping[int, LayerFeatures[ArrayT]]
+        Features of the requested intermediate layers, by the number the settings give them and in their order.
     """
 
-    global_feature: ArrayT
-    local_feature: ArrayT | None
-    embedding: ArrayT | None
-    layers: tuple[LayerFeatures[ArrayT], ...]
+    last: LayerFeatures[ArrayT]
+    layers: Mapping[int, LayerFeatures[ArrayT]]
+
+    @property
+    def global_feature(self) -> ArrayT:
+        """
+        One vector per image, of the last layer.
+
+        Returns
+        -------
+        ArrayT
+            Global features, shape (B, D).
+        """
+        return self.last.global_feature
+
+    @property
+    def local_feature(self) -> ArrayT:
+        """
+        Features of each location, of the last layer, in the shape of the family.
+
+        Returns
+        -------
+        ArrayT
+            Feature map of a CNN, shape (B, C, h, w), or patch tokens of a Vision Transformer, shape (B, N, D).
+
+        Raises
+        ------
+        ValueError
+            If the settings leave local features out.
+        """
+        return self.last.local_feature
+
+    @property
+    def local_feature_map(self) -> ArrayT:
+        """
+        Features of each location on the image grid, of the last layer, in one shape for every family.
+
+        Returns
+        -------
+        ArrayT
+            Local features, channel first, shape (B, D, h, w).
+
+        Raises
+        ------
+        ValueError
+            If the settings leave local features out.
+        """
+        return self.last.local_feature_map
+
+    @property
+    def embedding(self) -> ArrayT:
+        """
+        Image embeddings in the joint image-text space, comparable with ``TextEncoder`` embeddings.
+
+        Returns
+        -------
+        ArrayT
+            Embeddings, shape (B, E).
+
+        Raises
+        ------
+        ValueError
+            If the model has no such space; only ``JointImageFeatures`` hold embeddings.
+        """
+        raise ValueError("the image model has no joint image-text space.")
 
     @property
     def image_count(self) -> int:
@@ -67,10 +123,9 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         KeyError
             If the layer was not requested.
         """
-        for features in self.layers:
-            if features.layer == layer:
-                return features
-        raise KeyError(f"layer {layer} was not requested. requested: {[features.layer for features in self.layers]}")
+        if layer not in self.layers:
+            raise KeyError(f"layer {layer} was not requested. requested: {list(self.layers)}")
+        return self.layers[layer]
 
     def to_outputs(self) -> dict[FeatureOutput, ArrayT]:
         """
@@ -79,53 +134,56 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         Returns
         -------
         dict[FeatureOutput, ArrayT]
-            Arrays of the last layer, then those of each requested layer.
+            Arrays of the last layer, those of each requested layer, then the embedding of a joint image-text model.
         """
-        optional: dict[FeatureOutput, ArrayT | None] = {
-            FeatureOutput(FeatureKind.GLOBAL_FEATURE): self.global_feature,
-            FeatureOutput(FeatureKind.LOCAL_FEATURE): self.local_feature,
-            FeatureOutput(FeatureKind.EMBEDDING): self.embedding,
+        outputs: dict[FeatureOutput, ArrayT] = {
+            FeatureOutput(kind): values for kind, values in self.last.to_outputs().items()
         }
-        for features in self.layers:
-            optional[FeatureOutput(FeatureKind.GLOBAL_FEATURE, features.layer)] = features.global_feature
-            optional[FeatureOutput(FeatureKind.LOCAL_FEATURE, features.layer)] = features.local_feature
-        return {output: values for output, values in optional.items() if values is not None}
+        for layer, features in self.layers.items():
+            outputs.update({FeatureOutput(kind, layer): values for kind, values in features.to_outputs().items()})
+        outputs.update(self._image_outputs())
+        return outputs
+
+    def _image_outputs(self) -> dict[FeatureOutput, ArrayT]:
+        """
+        Arrays that belong to the images and to no layer; none unless the model embeds images.
+        """
+        return {}
 
     @staticmethod
     def from_outputs[ValueT: (Float32Array, torch.Tensor)](
         values: Mapping[FeatureOutput, ValueT],
+        last_type: type[LayerFeatures[torch.Tensor]],
+        layer_types: Mapping[int, type[LayerFeatures[torch.Tensor]]],
     ) -> "ImageFeatures[ValueT]":
         """
-        Arrange the outputs of an image encoder.
+        Arrange the outputs of an image model.
 
         Parameters
         ----------
         values : Mapping[FeatureOutput, ValueT]
-            Array of every output of ``FeatureExtraction.outputs``.
+            Array of every output.
+        last_type : type[LayerFeatures[torch.Tensor]]
+            Type of the features of the last layer.
+        layer_types : Mapping[int, type[LayerFeatures[torch.Tensor]]]
+            Type of the features of each requested layer.
 
         Returns
         -------
         ImageFeatures[ValueT]
-            The same arrays by their role.
+            The same arrays by their meaning.
 
         Raises
         ------
         KeyError
-            If there is no global feature.
+            If an output is missing.
         """
         return ImageFeatures(
-            global_feature=values[FeatureOutput(FeatureKind.GLOBAL_FEATURE)],
-            local_feature=values.get(FeatureOutput(FeatureKind.LOCAL_FEATURE)),
-            embedding=values.get(FeatureOutput(FeatureKind.EMBEDDING)),
-            layers=tuple(
-                LayerFeatures(
-                    layer=output.layer,
-                    global_feature=pooled,
-                    local_feature=values.get(FeatureOutput(FeatureKind.LOCAL_FEATURE, output.layer)),
-                )
-                for output, pooled in values.items()
-                if output.layer is not None and output.kind is FeatureKind.GLOBAL_FEATURE
-            ),
+            last=last_type.from_outputs({kind: values[FeatureOutput(kind)] for kind in last_type.KINDS}),
+            layers={
+                layer: layer_type.from_outputs({kind: values[FeatureOutput(kind, layer)] for kind in layer_type.KINDS})
+                for layer, layer_type in layer_types.items()
+            },
         )
 
     @staticmethod
@@ -153,9 +211,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         batches: list[dict[FeatureOutput, torch.Tensor]] = [part.to_outputs() for part in parts]
         if any(batch.keys() != batches[0].keys() for batch in batches):
             raise ValueError("parts must hold the same features.")
-        return ImageFeatures.from_outputs(
-            {output: torch.cat([batch[output] for batch in batches]) for output in batches[0]}
-        )
+        return parts[0]._with_values({output: torch.cat([batch[output] for batch in batches]) for output in batches[0]})
 
     def cpu(self: "ImageFeatures[torch.Tensor]") -> "ImageFeatures[torch.Tensor]":
         """
@@ -166,7 +222,7 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         ImageFeatures[torch.Tensor]
             The same features on the CPU.
         """
-        return ImageFeatures.from_outputs({output: values.cpu() for output, values in self.to_outputs().items()})
+        return self._with_values({output: values.cpu() for output, values in self.to_outputs().items()})
 
     def to_numpy(self: "ImageFeatures[torch.Tensor]") -> "ImageFeatures[Float32Array]":
         """
@@ -180,4 +236,14 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         arrays: dict[FeatureOutput, Float32Array] = {
             output: values.cpu().numpy() for output, values in self.to_outputs().items()
         }
-        return ImageFeatures.from_outputs(arrays)
+        return self._with_values(arrays)
+
+    def _with_values[ValueT: (Float32Array, torch.Tensor)](
+        self: "ImageFeatures[torch.Tensor]", values: Mapping[FeatureOutput, ValueT]
+    ) -> "ImageFeatures[ValueT]":
+        """
+        Features of the same types, holding other arrays.
+        """
+        return type(self).from_outputs(
+            values, type(self.last), {layer: type(features) for layer, features in self.layers.items()}
+        )

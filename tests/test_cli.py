@@ -40,13 +40,13 @@ def test_writes_one_file_per_image_and_texts(tmp_path: Path) -> None:
     with np.load(output / "first.npz") as arrays:
         assert set(arrays.files) == {
             "global_feature",
-            "local_feature",
+            "local_feature_map",
             "joint_embedding",
             "layer_1_global_feature",
-            "layer_1_local_feature",
+            "layer_1_local_feature_map",
         }
         assert arrays["global_feature"].shape == (16,)
-        assert arrays["local_feature"].shape == (16, 4, 4)
+        assert arrays["local_feature_map"].shape == (16, 4, 4)
     with np.load(output / "texts.npz") as arrays:
         assert arrays["joint_embedding"].shape == (2, 8)
         assert list(arrays["text"]) == ["a photo of a cat", "dog"]

@@ -3,6 +3,7 @@ from typing import ClassVar, override
 
 import torch
 
+from ....features import FeatureKind, FeatureLayout
 from ....model_interfaces.image import ImageModelInput
 from ..token_model import TokenImageModel
 from .transformer_block import ClipReidTransformerBlock
@@ -24,6 +25,7 @@ class ClipReidImageModel(TokenImageModel):
 
     def __init__(
         self,
+        layout: FeatureLayout,
         *,
         width: int,
         block_count: int,
@@ -35,6 +37,8 @@ class ClipReidImageModel(TokenImageModel):
         """
         Parameters
         ----------
+        layout : FeatureLayout
+            Features to return.
         width : int
             Size of a token; every 64 values make one attention head, as in CLIP.
         block_count : int
@@ -49,6 +53,7 @@ class ClipReidImageModel(TokenImageModel):
             Whether the final layer norm is applied to the requested layers too.
         """
         super().__init__(
+            layout,
             block_count=block_count,
             patch_size=patch_size,
             leading_token_count=1,
@@ -69,7 +74,9 @@ class ClipReidImageModel(TokenImageModel):
         self.proj: torch.nn.Parameter = torch.nn.Parameter(torch.zeros(width, projection_size))
 
     @classmethod
-    def from_state(cls, state: Mapping[str, torch.Tensor], is_layer_normalized: bool) -> "ClipReidImageModel":
+    def from_state(
+        cls, state: Mapping[str, torch.Tensor], layout: FeatureLayout, is_layer_normalized: bool
+    ) -> "ClipReidImageModel":
         """
         Build the network from a training checkpoint, of which only the image encoder is kept.
 
@@ -77,6 +84,8 @@ class ClipReidImageModel(TokenImageModel):
         ----------
         state : Mapping[str, torch.Tensor]
             Parameters by name, whose shapes give the size of the network.
+        layout : FeatureLayout
+            Features to return.
         is_layer_normalized : bool
             Whether the final layer norm is applied to the requested layers too.
 
@@ -108,6 +117,7 @@ class ClipReidImageModel(TokenImageModel):
             if name.startswith(cls.BLOCK_PREFIX)
         }
         model: ClipReidImageModel = cls(
+            layout,
             width=width,
             block_count=len(blocks),
             patch_size=patch_size,
@@ -136,6 +146,6 @@ class ClipReidImageModel(TokenImageModel):
         return normalized
 
     @override
-    def _head(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> torch.Tensor:
+    def _heads(self, tokens: torch.Tensor, mask: torch.Tensor | None) -> dict[FeatureKind, torch.Tensor]:
         class_tokens: torch.Tensor = tokens[:, 0]
-        return torch.cat([class_tokens, class_tokens @ self.proj], dim=1)
+        return {FeatureKind.GLOBAL_FEATURE: torch.cat([class_tokens, class_tokens @ self.proj], dim=1)}

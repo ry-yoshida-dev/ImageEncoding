@@ -6,6 +6,7 @@ from model_downloader import ModelCatalog
 from model_loader.transformers import TransformersLoader
 from transformers import Siglip2Model, SiglipModel
 
+from ....features import FeatureLayout, GlobalPooling, ModelFamily
 from ...loaded_models import LoadedModels
 from ...transformers_parameters import TransformersParameters
 from .architecture import SiglipArchitecture
@@ -32,6 +33,8 @@ class SiglipParameters(TransformersParameters):
     """
 
     WEIGHTS: ClassVar[ModelCatalog] = SIGLIP_WEIGHTS
+    FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
+    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.HEAD
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = False
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = True
 
@@ -39,7 +42,9 @@ class SiglipParameters(TransformersParameters):
     embedding_pooling: SiglipEmbeddingPooling = SiglipEmbeddingPooling.ATTENTION
 
     @override
-    def _load(self, loader: TransformersLoader, use_assessment: UseAssessment | None) -> LoadedModels:
+    def _load(
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+    ) -> LoadedModels:
         model: SiglipModel | Siglip2Model
         image_model_type: type[SiglipImageModel]
         match self._architecture(loader, SiglipArchitecture):
@@ -51,7 +56,7 @@ class SiglipParameters(TransformersParameters):
                 image_model_type = NaflexImageModel
         return LoadedModels(
             image_model=image_model_type(
-                model, is_layer_normalized=self.is_layer_normalized, embedding_pooling=self.embedding_pooling
+                model, layout, is_layer_normalized=self.is_layer_normalized, embedding_pooling=self.embedding_pooling
             ),
             image_processor=loader.load_image_processor(),
             text_model=SiglipTextModel(model, loader.load_tokenizer()),

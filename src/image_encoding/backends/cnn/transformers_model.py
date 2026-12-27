@@ -4,6 +4,7 @@ import torch
 from transformers import ConvNextModel, ConvNextV2Model, ResNetModel
 from transformers.modeling_outputs import BaseModelOutputWithPoolingAndNoAttention
 
+from ...features import FeatureLayout
 from .feature_map_model import FeatureMapImageModel
 
 
@@ -14,21 +15,17 @@ class TransformersFeatureMapModel(FeatureMapImageModel):
     The head is the model's own pooling of the last feature map.
     """
 
-    def __init__(self, model: ResNetModel | ConvNextModel | ConvNextV2Model) -> None:
+    def __init__(self, model: ResNetModel | ConvNextModel | ConvNextV2Model, layout: FeatureLayout) -> None:
         """
         Parameters
         ----------
         model : ResNetModel | ConvNextModel | ConvNextV2Model
             Loaded CNN.
+        layout : FeatureLayout
+            Features to return.
         """
-        super().__init__()
+        super().__init__(layout, layer_count=len(model.encoder.stages) + 1)
         self._model: ResNetModel | ConvNextModel | ConvNextV2Model = model
-        self._stage_count: int = len(model.encoder.stages)
-
-    @property
-    @override
-    def layer_count(self) -> int:
-        return self._stage_count + 1
 
     @override
     def _feature_maps_and_head(self, pixel_values: torch.Tensor) -> tuple[tuple[torch.Tensor, ...], torch.Tensor]:

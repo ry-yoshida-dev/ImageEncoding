@@ -14,7 +14,7 @@ from inference_engine import Device, Precision
 from model_downloader import ModelDownloader
 
 from ..encoder import ImageEncoder
-from ..features import FeatureKind
+from ..features import FeatureKind, ImageFeatures, LayerFeatures
 from ..presets import ENCODER_PRESETS
 from ..settings import EncoderSettings
 
@@ -25,8 +25,9 @@ class EncodeCommand:
 
     Settings come from a packaged preset (``--preset clip/openai_vit_b16``) or a YAML file in the preset format
     (``--config``); the other options override them. Each image gets ``<stem>.npz`` in the output directory, holding its
-    arrays by output name (``global_feature``, ``local_feature``, ``joint_embedding``, ``layer_<i>_global_feature``,
-    ``layer_<i>_local_feature``), without the batch axis. ``--texts`` writes ``TEXT_FILE`` with the text embeddings of
+    features by name (``global_feature``, ``local_feature_map``, ``joint_embedding``, ``layer_<i>_global_feature``,
+    ``layer_<i>_local_feature_map``), without the batch axis; local features are channel first on the image grid for
+    every model. ``--texts`` writes ``TEXT_FILE`` with the text embeddings of
     CLIP and SigLIP and the texts themselves. Weights are fetched with the token of ``HF_TOKEN`` or the stored login;
     ``--hub-cache-directory`` and ``--offline`` choose the cache and forbid requests. Images are read one mini-batch at
     a time, upright as their EXIF orientation says; files that cannot be used are reported on the error stream and
@@ -37,6 +38,8 @@ class EncodeCommand:
 
     TEXT_FILE: ClassVar[str] = "texts.npz"
     TEXT_ARRAY: ClassVar[str] = "text"
+    GLOBAL_ARRAY: ClassVar[str] = "global_feature"
+    LOCAL_ARRAY: ClassVar[str] = "local_feature_map"
     IMAGE_EXTENSIONS: ClassVar[tuple[Extention, ...]] = (
         Extention.JPG,
         Extention.JPEG,
@@ -118,9 +121,9 @@ class EncodeCommand:
             )
             cls._write_texts(namespace.texts, embeddings, output_directory / cls.TEXT_FILE, output)
 
-    @staticmethod
+    @classmethod
     def _encode_images(
-        encoder: ImageEncoder, image_paths: list[str], output_directory: Path, output: TextIO, warnings: TextIO
+        cls, encoder: ImageEncoder, image_paths: list[str], output_directory: Path, output: TextIO, warnings: TextIO
     ) -> None:
         images: ImageIterator = ImageIterator(
             ImageFormat.PIL,
@@ -130,18 +133,37 @@ class EncodeCommand:
             warnings=warnings,
         )
         for features in encoder.iter_encode_images(images):
+            arrays: dict[str, Float32Array] = cls._arrays(encoder.settings, features)
             for row in range(features.image_count):
                 path: str = images.pending_paths.popleft()
                 destination: Path = output_directory / f"{Path(path).stem}.npz"
                 np.savez(
                     destination,
                     allow_pickle=False,
-                    **{name.name: values[row] for name, values in features.to_outputs().items()},
+                    **{name: values[row] for name, values in arrays.items()},
                 )
                 output.write(f"{path}: {destination}\n")
                 output.flush()
         if images.skipped:
             warnings.write(f"skipped {len(images.skipped)} of {len(image_paths)} image files.\n")
+
+    @classmethod
+    def _arrays(cls, settings: EncoderSettings, features: ImageFeatures[Float32Array]) -> dict[str, Float32Array]:
+        """
+        Features by the names they have in the files, the same for every family of models.
+        """
+        layers: dict[str, LayerFeatures[Float32Array]] = {
+            "": features.last,
+            **{f"layer_{number}_": layer for number, layer in features.layers.items()},
+        }
+        arrays: dict[str, Float32Array] = {}
+        for prefix, layer in layers.items():
+            arrays[f"{prefix}{cls.GLOBAL_ARRAY}"] = layer.global_feature
+            if settings.features.is_local_included:
+                arrays[f"{prefix}{cls.LOCAL_ARRAY}"] = layer.local_feature_map
+        if settings.backend_parameters.IS_JOINT_SPACE_INCLUDED:
+            arrays[FeatureKind.EMBEDDING.value] = features.embedding
+        return arrays
 
     @classmethod
     def _write_texts(cls, texts: list[str], embeddings: Float32Array, destination: Path, output: TextIO) -> None:

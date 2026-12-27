@@ -3,6 +3,7 @@ from typing import ClassVar, override
 
 import torch
 
+from ....features import FeatureLayout
 from ..feature_map_model import FeatureMapImageModel
 from .convolution_layer import ConvolutionLayer
 from .omni_scale_block import OmniScaleBlock
@@ -19,9 +20,16 @@ class OsnetAinImageModel(FeatureMapImageModel):
 
     HEAD_SIZE: ClassVar[int] = 512
     CLASSIFIER_PREFIX: ClassVar[str] = "classifier."
+    LAYER_COUNT: ClassVar[int] = 5
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, layout: FeatureLayout) -> None:
+        """
+        Parameters
+        ----------
+        layout : FeatureLayout
+            Features to return.
+        """
+        super().__init__(layout, self.LAYER_COUNT)
         self.conv1: ConvolutionLayer = ConvolutionLayer(3, 64, kernel_size=7, stride=2, is_instance_normalized=True)
         self.maxpool: torch.nn.MaxPool2d = torch.nn.MaxPool2d(3, stride=2, padding=1)
         self.conv2: torch.nn.Sequential = torch.nn.Sequential(
@@ -43,7 +51,7 @@ class OsnetAinImageModel(FeatureMapImageModel):
         )
 
     @classmethod
-    def from_state(cls, state: Mapping[str, torch.Tensor]) -> "OsnetAinImageModel":
+    def from_state(cls, state: Mapping[str, torch.Tensor], layout: FeatureLayout) -> "OsnetAinImageModel":
         """
         Build the network from a training checkpoint, whose identity classifier is dropped.
 
@@ -51,6 +59,8 @@ class OsnetAinImageModel(FeatureMapImageModel):
         ----------
         state : Mapping[str, torch.Tensor]
             Parameters by name.
+        layout : FeatureLayout
+            Features to return.
 
         Returns
         -------
@@ -62,16 +72,11 @@ class OsnetAinImageModel(FeatureMapImageModel):
         RuntimeError
             If the parameters are not those of OSNet-AIN x1.0.
         """
-        model: OsnetAinImageModel = cls()
+        model: OsnetAinImageModel = cls(layout)
         model.load_state_dict(
             {name: values for name, values in state.items() if not name.startswith(cls.CLASSIFIER_PREFIX)}
         )
         return model
-
-    @property
-    @override
-    def layer_count(self) -> int:
-        return 5
 
     @override
     def _feature_maps_and_head(self, pixel_values: torch.Tensor) -> tuple[tuple[torch.Tensor, ...], torch.Tensor]:

@@ -85,7 +85,7 @@ def test_unit_length_features(tmp_path: Path) -> None:
     extraction: FeatureExtraction = FeatureExtraction(layers=(1,), is_l2_normalized=True)
     encoder: ImageEncoder = tiny_settings(TinyArchitecture.CLIP, tmp_path, extraction).build()
     features: ImageFeatures[Float32Array] = encoder.encode_images(random_images((40, 30)))
-    assert features.embedding is not None and encoder.text_encoder is not None
+    assert encoder.text_encoder is not None
     for vectors in (
         features.global_feature,
         features.embedding,
@@ -160,7 +160,6 @@ def test_the_last_layer_does_not_depend_on_requested_layers(architecture: TinyAr
     last_only: ImageEncoder = replace(settings, features=replace(settings.features, layers=())).build()
     expected: ImageFeatures[Float32Array] = settings.build().encode_images(images)
     features: ImageFeatures[Float32Array] = last_only.encode_images(images)
-    assert features.embedding is not None and expected.embedding is not None
     np.testing.assert_allclose(features.global_feature, expected.global_feature, atol=1e-6)
     np.testing.assert_allclose(features.embedding, expected.embedding, atol=1e-6)
     assert last_only.is_grid_shared is architecture.is_grid_shared

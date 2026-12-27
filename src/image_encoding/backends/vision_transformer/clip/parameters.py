@@ -13,6 +13,7 @@ from transformers import (
     MetaClip2VisionConfig,
 )
 
+from ....features import FeatureLayout, GlobalPooling, ModelFamily
 from ...loaded_models import LoadedModels
 from ...transformers_parameters import TransformersParameters
 from .architecture import ClipArchitecture
@@ -39,6 +40,8 @@ class ClipParameters(TransformersParameters):
     """
 
     WEIGHTS: ClassVar[ModelCatalog] = CLIP_WEIGHTS
+    FAMILY: ClassVar[ModelFamily] = ModelFamily.VISION_TRANSFORMER
+    HEAD_POOLING: ClassVar[GlobalPooling] = GlobalPooling.CLASS_TOKEN
     IS_CLASS_TOKEN_INCLUDED: ClassVar[bool] = True
     IS_JOINT_SPACE_INCLUDED: ClassVar[bool] = True
 
@@ -46,7 +49,9 @@ class ClipParameters(TransformersParameters):
     embedding_pooling: ClipEmbeddingPooling = ClipEmbeddingPooling.CLASS_TOKEN
 
     @override
-    def _load(self, loader: TransformersLoader, use_assessment: UseAssessment | None) -> LoadedModels:
+    def _load(
+        self, loader: TransformersLoader, use_assessment: UseAssessment | None, layout: FeatureLayout
+    ) -> LoadedModels:
         model: CLIPModel | MetaClip2Model
         match self._architecture(loader, ClipArchitecture):
             case ClipArchitecture.CLIP:
@@ -55,7 +60,7 @@ class ClipParameters(TransformersParameters):
                 model = loader.load_model(MetaClip2Model)
         return LoadedModels(
             image_model=ClipImageModel(
-                model, is_layer_normalized=self.is_layer_normalized, embedding_pooling=self.embedding_pooling
+                model, layout, is_layer_normalized=self.is_layer_normalized, embedding_pooling=self.embedding_pooling
             ),
             image_processor=loader.load_image_processor()
             if loader.is_image_processor_included

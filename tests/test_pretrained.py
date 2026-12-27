@@ -37,8 +37,7 @@ def test_dinov2_head_is_the_pooler_output() -> None:
 def test_joint_space_ranks_the_matching_text_first(name: str) -> None:
     encoder: ImageEncoder = ENCODER_PRESETS.load(name).build()
     assert encoder.text_encoder is not None
-    embedding: Float32Array | None = encoder.encode(Image.new("RGB", (224, 224), (255, 0, 0))).embedding
-    assert embedding is not None
+    embedding: Float32Array = encoder.encode(Image.new("RGB", (224, 224), (255, 0, 0))).embedding
     texts: Float32Array = encoder.text_encoder.encode(["a plain red square", "a photo of a dog on the beach"])
     scores: Float32Array = encoder.text_encoder.joint_space.scores(embedding, texts)
     assert scores[0, 0] > scores[0, 1]
