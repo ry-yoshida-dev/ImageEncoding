@@ -5,6 +5,13 @@ All notable changes are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0.0, a minor version may break
 the API.
 
+## [Unreleased]
+
+### Fixed
+
+- Person re-identification checkpoints that are not pinned and were saved in the format before PyTorch 1.6 are refused
+  with every PyTorch version, not only since 2.16.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

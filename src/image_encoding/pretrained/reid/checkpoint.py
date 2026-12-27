@@ -1,3 +1,4 @@
+import pickle
 import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -19,8 +20,9 @@ class ReidCheckpoint:
 
     Pinned checkpoints are verified against their digest and scanned by ModelDownloader before they are opened. Every
     checkpoint is unpickled with ``weights_only=True``, which admits tensors and plain containers only, except pinned
-    ones in the format of PyTorch before 1.6, for which ``torch.load`` refuses that option; those go through
-    ``LegacyCheckpointUnpickler``, which admits no more.
+    ones in the format of PyTorch before 1.6, for which ``torch.load`` refuses that option since PyTorch 2.16; those go
+    through ``LegacyCheckpointUnpickler``, which admits no more. Other checkpoints in that format are refused, whichever
+    PyTorch is installed.
 
     Attributes
     ----------
@@ -69,6 +71,9 @@ class ReidCheckpoint:
             If the licensing does not permit the intended use.
         FileNotFoundError
             If ``weights`` is neither a catalog name nor an existing file.
+        pickle.UnpicklingError
+            If the checkpoint holds more than tensors in plain containers, or is not pinned and in the format of
+            PyTorch before 1.6.
         TypeError
             If the checkpoint is not a mapping of names to tensors.
         """
@@ -87,7 +92,9 @@ class ReidCheckpoint:
     @classmethod
     def _read(cls, path: Path, is_pinned: bool) -> Mapping[str, object]:
         content: object
-        if is_pinned and not zipfile.is_zipfile(path):
+        if zipfile.is_zipfile(path):
+            content = torch.load(path, map_location="cpu", weights_only=True)
+        elif is_pinned:
             content = torch.load(
                 path,
                 map_location="cpu",
@@ -99,7 +106,10 @@ class ReidCheckpoint:
                 ),
             )
         else:
-            content = torch.load(path, map_location="cpu", weights_only=True)
+            raise pickle.UnpicklingError(
+                f"{path} is not in the zip format of PyTorch 1.6 and later, which only pinned weights may lack. "
+                + "If you trust the file, load it with torch.load and save it again with torch.save."
+            )
         if not isinstance(content, Mapping):
             raise TypeError(f"{path} must hold a mapping. got {type(content).__name__}")
         return cast(Mapping[str, object], content)
