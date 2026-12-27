@@ -33,5 +33,5 @@ class TextEncoderManifest(ExportManifest):
     joint_space: JointSpace
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         return {GraphRole.TEXT_ENCODER.value: self.text_encoder}

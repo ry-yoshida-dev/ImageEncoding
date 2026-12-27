@@ -11,6 +11,7 @@ SigLIP 2 NaFlex cannot be exported, since its position embeddings are resized im
 | Component | Description |
 | --------- | ----------- |
 | [exporter.py](./exporter.py) | `EncoderExporter`, writes an export directory. |
+| [source.py](./source.py) | `EncoderExportSource`, the graphs, processors and manifests of a checkpoint as `OnnxCheckpointExporter` of InferenceEngine exports them. |
 | [loader.py](./loader.py) | `EncoderExportLoader`, builds the encoder of an export directory. |
 | [manifest.py](./manifest.py) | `ImageEncoderManifest`, what is recorded of the image graph. |
 | [text_manifest.py](./text_manifest.py) | `TextEncoderManifest`, what is recorded of the text graph and the joint space. |
@@ -19,9 +20,9 @@ SigLIP 2 NaFlex cannot be exported, since its position embeddings are resized im
 ## Examples
 
 ```python
-from inference_engine import GraphExportSettings, RuntimeKind
+from inference_engine import OnnxExportSettings, RuntimeKind
 
 EncoderExporter().export(settings, Path("exports/clip_b16"))  # files for ONNX Runtime
-triton = GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="clip_b16")
+triton = OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="clip_b16")
 EncoderExporter().export(settings, Path("exports/clip_b16_triton"), triton)  # serve its model_repository/
 ```

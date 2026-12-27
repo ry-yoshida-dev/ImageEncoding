@@ -27,14 +27,14 @@ class ConvolutionalParameters(TransformersParameters):
         model: ResNetModel | ConvNextModel | ConvNextV2Model
         match checkpoint.architecture(ConvolutionalArchitecture):
             case ConvolutionalArchitecture.RESNET:
-                model = checkpoint.load(ResNetModel)
+                model = checkpoint.loader.load_model(ResNetModel)
             case ConvolutionalArchitecture.CONVNEXT:
-                model = checkpoint.load(ConvNextModel)
+                model = checkpoint.loader.load_model(ConvNextModel)
             case ConvolutionalArchitecture.CONVNEXT_V2:
-                model = checkpoint.load(ConvNextV2Model)
+                model = checkpoint.loader.load_model(ConvNextV2Model)
         return LoadedModels(
             image_model=ConvolutionalImageModel(model),
-            image_processor=checkpoint.image_processor(),
+            image_processor=checkpoint.loader.load_image_processor(),
             text_model=None,
             use_assessment=checkpoint.use_assessment,
         )

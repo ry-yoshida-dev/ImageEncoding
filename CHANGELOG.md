@@ -7,10 +7,25 @@ the API.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `EncoderExporter.export` takes the `OnnxExportSettings` of
+  [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`.
+  Exports made before still load.
+- **Breaking:** an `ImageEncoder` or `TextEncoder` built by hand takes a `ModelRuntime`, the new name of `GraphRuntime`.
+- Checkpoints are read by [ModelLoader](https://github.com/ry-yoshida-dev/ModelLoader), and located and declared by
+  [ModelDownloader](https://github.com/ry-yoshida-dev/ModelDownloader) 0.4.0, instead of by code of this package.
+
+### Removed
+
+- **Breaking:** `TransformersPublisher` and `TransformersFile` of `image_encoding.pretrained.transformers`; import them
+  from `model_downloader`.
+- **Breaking:** `image_encoding.pretrained.reid.legacy_unpickler`; `model_loader.StateDictLoader` reads such files.
+
 ### Fixed
 
 - Person re-identification checkpoints that are not pinned and were saved in the format before PyTorch 1.6 are refused
-  with every PyTorch version, not only since 2.16.
+  with every PyTorch version, not only since 2.16. With PyTorch before 2.16, this needs a ModelLoader newer than 0.1.0.
 
 ## [0.1.0] - 2026-12-27
 

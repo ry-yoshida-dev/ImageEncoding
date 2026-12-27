@@ -43,16 +43,16 @@ class SiglipParameters(TransformersParameters):
         image_model_type: type[SiglipImageModel]
         match checkpoint.architecture(SiglipArchitecture):
             case SiglipArchitecture.FIXED_RESOLUTION:
-                model = checkpoint.load(SiglipModel)
+                model = checkpoint.loader.load_model(SiglipModel)
                 image_model_type = SiglipImageModel
             case SiglipArchitecture.NAFLEX:
-                model = checkpoint.load(Siglip2Model)
+                model = checkpoint.loader.load_model(Siglip2Model)
                 image_model_type = NaflexImageModel
         return LoadedModels(
             image_model=image_model_type(
                 model, is_layer_normalized=self.is_layer_normalized, embedding_pooling=self.embedding_pooling
             ),
-            image_processor=checkpoint.image_processor(),
-            text_model=SiglipTextModel(model, checkpoint.tokenizer()),
+            image_processor=checkpoint.loader.load_image_processor(),
+            text_model=SiglipTextModel(model, checkpoint.loader.load_tokenizer()),
             use_assessment=checkpoint.use_assessment,
         )

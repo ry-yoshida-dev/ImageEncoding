@@ -7,9 +7,7 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile
-
-from ...pretrained.transformers import TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
 
 _OPENAI: TransformersPublisher = TransformersPublisher(
     owner="openai",

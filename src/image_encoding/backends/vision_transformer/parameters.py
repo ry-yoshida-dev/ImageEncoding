@@ -33,7 +33,7 @@ class VisionTransformerParameters(TransformersParameters):
     def _load(self, checkpoint: TransformersCheckpoint) -> LoadedModels:
         return LoadedModels(
             image_model=self._image_model(checkpoint),
-            image_processor=checkpoint.image_processor(),
+            image_processor=checkpoint.loader.load_image_processor(),
             text_model=None,
             use_assessment=checkpoint.use_assessment,
         )
@@ -42,18 +42,18 @@ class VisionTransformerParameters(TransformersParameters):
         match checkpoint.architecture(VisionTransformerArchitecture):
             case VisionTransformerArchitecture.VIT:
                 # Classification checkpoints do not train the tanh pooler, so it is not built.
-                vit: ViTModel = checkpoint.load(ViTModel, add_pooling_layer=False)
+                vit: ViTModel = checkpoint.loader.load_model(ViTModel, add_pooling_layer=False)
                 return VisionTransformerImageModel(vit, vit.layernorm, 0, self.is_layer_normalized)
             case VisionTransformerArchitecture.DINOV2:
-                dinov2: Dinov2Model = checkpoint.load(Dinov2Model)
+                dinov2: Dinov2Model = checkpoint.loader.load_model(Dinov2Model)
                 return VisionTransformerImageModel(dinov2, dinov2.layernorm, 0, self.is_layer_normalized)
             case VisionTransformerArchitecture.DINOV2_WITH_REGISTERS:
-                registers: Dinov2WithRegistersModel = checkpoint.load(Dinov2WithRegistersModel)
+                registers: Dinov2WithRegistersModel = checkpoint.loader.load_model(Dinov2WithRegistersModel)
                 return VisionTransformerImageModel(
                     registers, registers.layernorm, int(registers.config.num_register_tokens), self.is_layer_normalized
                 )
             case VisionTransformerArchitecture.DINOV3:
-                dinov3: DINOv3ViTModel = checkpoint.load(DINOv3ViTModel)
+                dinov3: DINOv3ViTModel = checkpoint.loader.load_model(DINOv3ViTModel)
                 return VisionTransformerImageModel(
                     dinov3, dinov3.norm, int(dinov3.config.num_register_tokens), self.is_layer_normalized
                 )

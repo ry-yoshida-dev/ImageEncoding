@@ -7,7 +7,7 @@ import onnx
 import pytest
 import torch
 from array_type import Float32Array
-from inference_engine import Device, GraphExportSettings, RuntimeKind, TritonProtocol
+from inference_engine import Device, OnnxExportSettings, RuntimeKind, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from license_kit import License
 from PIL import Image
@@ -90,7 +90,7 @@ def test_triton_matches_pytorch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     manifest: ImageEncoderManifest = EncoderExporter().export(
         settings,
         tmp_path / "export",
-        GraphExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="tiny_clip"),
+        OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="tiny_clip"),
     )
     assert manifest.image_encoder == "tiny_clip_image_encoder"
     server: InProcessTritonServer = InProcessTritonServer(

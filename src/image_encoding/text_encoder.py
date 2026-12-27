@@ -3,7 +3,7 @@ from typing import cast
 
 import torch
 from array_type import Float32Array
-from inference_engine import GraphRuntime, TorchGraphRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
 from .backends import TextModel
@@ -30,7 +30,7 @@ class TextEncoder:
     def __init__(
         self,
         tokenizer: PreTrainedTokenizerBase,
-        graph: GraphRuntime,
+        graph: ModelRuntime,
         joint_space: JointSpace,
         *,
         token_limit: int,
@@ -41,7 +41,7 @@ class TextEncoder:
         ----------
         tokenizer : PreTrainedTokenizerBase
             Tokenizer of the checkpoint.
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph from tokenizer arrays to unnormalized embeddings.
         joint_space : JointSpace
             How image and text embeddings compare.
@@ -53,7 +53,7 @@ class TextEncoder:
         self.joint_space: JointSpace = joint_space
         self.token_limit: int = token_limit
         self._tokenizer: PreTrainedTokenizerBase = tokenizer
-        self._graph: GraphRuntime = graph
+        self._graph: ModelRuntime = graph
         self._is_lowercased: bool = is_lowercased
 
     @classmethod
@@ -75,7 +75,7 @@ class TextEncoder:
         """
         return cls(
             model.tokenizer,
-            TorchGraphRuntime(model, runtime, [name.value for name in model.INPUTS], [FeatureKind.EMBEDDING.value]),
+            TorchModelRuntime(model, runtime, [name.value for name in model.INPUTS], [FeatureKind.EMBEDDING.value]),
             model.joint_space,
             token_limit=model.token_limit,
             is_lowercased=model.IS_LOWERCASED,

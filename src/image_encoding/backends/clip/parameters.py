@@ -49,17 +49,17 @@ class ClipParameters(TransformersParameters):
         model: CLIPModel | MetaClip2Model
         match checkpoint.architecture(ClipArchitecture):
             case ClipArchitecture.CLIP:
-                model = checkpoint.load(CLIPModel)
+                model = checkpoint.loader.load_model(CLIPModel)
             case ClipArchitecture.METACLIP_2:
-                model = checkpoint.load(MetaClip2Model)
+                model = checkpoint.loader.load_model(MetaClip2Model)
         return LoadedModels(
             image_model=ClipImageModel(
                 model, is_layer_normalized=self.is_layer_normalized, embedding_pooling=self.embedding_pooling
             ),
-            image_processor=checkpoint.image_processor()
-            if checkpoint.is_image_processor_included
+            image_processor=checkpoint.loader.load_image_processor()
+            if checkpoint.loader.is_image_processor_included
             else self._default_image_processor(model.vision_model.config),
-            text_model=ClipTextModel(model, checkpoint.tokenizer()),
+            text_model=ClipTextModel(model, checkpoint.loader.load_tokenizer()),
             use_assessment=checkpoint.use_assessment,
         )
 

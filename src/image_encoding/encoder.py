@@ -5,7 +5,7 @@ from typing import cast
 import torch
 from array_type import Float32Array
 from image_container import HighBitDepth, ImageInput, PILImageContainer
-from inference_engine import GraphRuntime, TorchGraphRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
 from license_kit import UseAssessment
 from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
@@ -30,7 +30,7 @@ class ImageEncoder:
         self,
         settings: EncoderSettings,
         image_processor: BaseImageProcessor,
-        graph: GraphRuntime,
+        graph: ModelRuntime,
         text_encoder: TextEncoder | None,
         use_assessment: UseAssessment | None,
     ) -> None:
@@ -41,7 +41,7 @@ class ImageEncoder:
             Settings the graph was made with.
         image_processor : BaseImageProcessor
             Resizing and normalization of the checkpoint.
-        graph : GraphRuntime
+        graph : ModelRuntime
             Graph from the arrays of the processor to the outputs of ``settings.features``.
         text_encoder : TextEncoder | None
             Text side of a joint image-text checkpoint; None for other backends.
@@ -63,7 +63,7 @@ class ImageEncoder:
         self.image_processor: BaseImageProcessor = image_processor
         self.text_encoder: TextEncoder | None = text_encoder
         self.use_assessment: UseAssessment | None = use_assessment
-        self._graph: GraphRuntime = graph
+        self._graph: ModelRuntime = graph
 
     @property
     def is_grid_shared(self) -> bool:
@@ -110,7 +110,7 @@ class ImageEncoder:
         return cls(
             settings,
             models.image_processor,
-            TorchGraphRuntime(extractor, runtime, extractor.input_names, extractor.output_names),
+            TorchModelRuntime(extractor, runtime, extractor.input_names, extractor.output_names),
             None if models.text_model is None else TextEncoder.from_model(models.text_model, runtime),
             models.use_assessment,
         )

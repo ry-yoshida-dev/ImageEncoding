@@ -37,5 +37,5 @@ class ImageEncoderManifest(ExportManifest):
     image_encoder: str
 
     @override
-    def recorded_graphs(self) -> dict[str, str]:
+    def recorded_models(self) -> dict[str, str]:
         return {GraphRole.IMAGE_ENCODER.value: self.image_encoder}
