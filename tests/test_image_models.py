@@ -36,6 +36,8 @@ from transformers import (
 from transformers.modeling_outputs import BaseModelOutputWithPooling, BaseModelOutputWithPoolingAndNoAttention
 
 from image_encoding import (
+    ClassTokenFeatures,
+    EncoderLoader,
     EncoderSettings,
     FeatureSettings,
     ImageEncoder,
@@ -83,15 +85,15 @@ def _final_norm(model: PreTrainedModel) -> torch.nn.Module:
 
 @pytest.mark.parametrize("architecture", CNNS)
 def test_cnn_layers_are_the_feature_maps_of_the_model(architecture: TinyArchitecture, tmp_path: Path) -> None:
-    features: ImageFeatures[Float32Array] = (
-        tiny_settings(architecture, tmp_path).build().encode_images(random_images(*IMAGE_SIZES))
+    features: ImageFeatures[Float32Array] = EncoderLoader.load(tiny_settings(architecture, tmp_path)).encode_images(
+        random_images(*IMAGE_SIZES)
     )
     model: PreTrainedModel = tiny_model(architecture).eval()
     assert isinstance(model, (ResNetModel, ConvNextModel, ConvNextV2Model))
     with torch.inference_mode():
         reference: BaseModelOutputWithPoolingAndNoAttention = model(**_pixels(architecture), output_hidden_states=True)
-    assert reference.pooler_output is not None and reference.hidden_states is not None
-    assert_close(features.global_feature, reference.pooler_output.flatten(1), 1e-5)
+    assert reference.hidden_states is not None
+    assert_close(features.global_feature, reference.hidden_states[-1].mean(dim=(2, 3)), 1e-5)
     assert_close(features.local_feature, reference.hidden_states[-1], 1e-5)
     for layer in (0, 1, -1):
         assert_close(features.layer(layer).local_feature, reference.hidden_states[layer], 1e-5)
@@ -103,12 +105,10 @@ def test_cnn_layers_are_the_feature_maps_of_the_model(architecture: TinyArchitec
 def test_transformer_layers_split_into_class_token_and_grid(
     architecture: TinyArchitecture, is_layer_normalized: bool, tmp_path: Path
 ) -> None:
-    is_class_token_included: bool = architecture.backend.parameters_type.IS_CLASS_TOKEN_INCLUDED
-    feature_settings: FeatureSettings = FeatureSettings(layers=(0, 1, -1))
-    settings: EncoderSettings = tiny_settings(
-        architecture, tmp_path, feature_settings, {"is_layer_normalized": is_layer_normalized}
-    )
-    features: ImageFeatures[Float32Array] = settings.build().encode_images(random_images(*IMAGE_SIZES))
+    is_class_token_included: bool = architecture.backend.checkpoint_loader.LAYER_TYPE is ClassTokenFeatures
+    feature_settings: FeatureSettings = FeatureSettings(layers=(0, 1, -1), is_layer_normalized=is_layer_normalized)
+    settings: EncoderSettings = tiny_settings(architecture, tmp_path, feature_settings)
+    features: ImageFeatures[Float32Array] = EncoderLoader.load(settings).encode_images(random_images(*IMAGE_SIZES))
     model: PreTrainedModel = tiny_model(architecture).eval()
     vision: torch.nn.Module = (
         model.vision_model if isinstance(model, (CLIPModel, MetaClip2Model, SiglipModel)) else model
@@ -135,14 +135,14 @@ def test_transformer_layers_split_into_class_token_and_grid(
         expected: torch.Tensor = tokens[:, 0] if is_class_token_included else tokens.mean(dim=1)
         assert_close(layer.global_feature, expected, 1e-5)
     if is_class_token_included:
-        assert_close(features.global_feature, last[:, 0], 1e-5)
+        assert_close(features.last.global_feature, last[:, 0], 1e-5)
 
 
 @pytest.mark.parametrize("architecture", [a for a in TinyArchitecture if a.is_joint])
 def test_joint_embeddings_are_those_of_the_model(architecture: TinyArchitecture, tmp_path: Path) -> None:
-    encoder: ImageEncoder = tiny_settings(architecture, tmp_path).build()
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(architecture, tmp_path))
     texts: list[str] = ["a photo of a cat", "dog"]
-    embedding: Float32Array = encoder.encode_images(random_images(*IMAGE_SIZES)).embedding
+    embedding: Float32Array = encoder.encode_images(random_images(*IMAGE_SIZES)).global_feature
     assert encoder.text_encoder is not None
     text_embeddings: Float32Array = encoder.text_encoder.encode(texts)
     model: PreTrainedModel = tiny_model(architecture).eval()
@@ -165,8 +165,12 @@ def test_joint_embeddings_are_those_of_the_model(architecture: TinyArchitecture,
 
 @pytest.mark.parametrize("architecture", [a for a in TinyArchitecture if a.is_joint])
 def test_patch_mean_ignores_attention_and_padding(architecture: TinyArchitecture, tmp_path: Path) -> None:
-    settings: EncoderSettings = tiny_settings(architecture, tmp_path, parameters={"embedding_pooling": "patch_mean"})
-    embedding: Float32Array = settings.build().encode_images(random_images(*IMAGE_SIZES)).embedding
+    settings: EncoderSettings = tiny_settings(
+        architecture,
+        tmp_path,
+        FeatureSettings(is_local_included=False, is_patch_mean_embedded=True),
+    )
+    embedding: Float32Array = EncoderLoader.load(settings).encode_images(random_images(*IMAGE_SIZES)).global_feature
     model: PreTrainedModel = tiny_model(architecture).eval()
     pixels: dict[str, torch.Tensor] = _pixels(architecture)
     with torch.inference_mode():
@@ -190,7 +194,7 @@ def test_naflex_averages_only_the_patches_of_each_image(tmp_path: Path) -> None:
     feature_settings: FeatureSettings = FeatureSettings(layers=(0, 1), is_local_included=False)
     settings: EncoderSettings = tiny_settings(TinyArchitecture.SIGLIP_2_NAFLEX, tmp_path, feature_settings)
     images: list[Image.Image] = random_images(*IMAGE_SIZES)
-    together: ImageFeatures[Float32Array] = settings.build().encode_images(images)
+    together: ImageFeatures[Float32Array] = EncoderLoader.load(settings).encode_images(images)
     model: PreTrainedModel = tiny_model(TinyArchitecture.SIGLIP_2_NAFLEX).eval()
     assert isinstance(model, Siglip2Model)
     pixels: dict[str, torch.Tensor] = _pixels(TinyArchitecture.SIGLIP_2_NAFLEX)
@@ -207,4 +211,4 @@ def test_naflex_averages_only_the_patches_of_each_image(tmp_path: Path) -> None:
 def test_naflex_has_no_local_features(tmp_path: Path) -> None:
     settings: EncoderSettings = tiny_settings(TinyArchitecture.SIGLIP_2_NAFLEX, tmp_path, FeatureSettings())
     with pytest.raises(ValueError, match="is_local_included"):
-        settings.build()
+        EncoderLoader.load(settings)

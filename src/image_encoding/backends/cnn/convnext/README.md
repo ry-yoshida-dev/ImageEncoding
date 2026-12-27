@@ -8,6 +8,5 @@ ConvNeXt and ConvNeXt V2 of `transformers`. Layer 0 is the stem and the others a
 
 | Component | Description |
 | --------- | ----------- |
-| [parameters.py](./parameters.py) | `ConvnextParameters`, which loads a checkpoint. |
-| [architecture.py](./architecture.py) | `ConvnextArchitecture`, the models a checkpoint may hold. |
+| [checkpoint_loader.py](./checkpoint_loader.py) | `ConvnextCheckpointLoader`, which loads a checkpoint. |
 | [weights.py](./weights.py) | `CONVNEXT_WEIGHTS`, the pinned checkpoints. |

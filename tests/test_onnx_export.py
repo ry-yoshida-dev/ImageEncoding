@@ -7,7 +7,7 @@ import onnx
 import pytest
 import torch
 from array_type import Float32Array
-from inference_engine import Device, OnnxExportSettings, RuntimeKind, TritonProtocol
+from inference_engine import Device, OnnxExportSettings, RuntimeKind, RuntimeSettings, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from license_kit import License
 from PIL import Image
@@ -19,29 +19,31 @@ from tiny_checkpoints import tiny_settings
 from image_encoding import (
     EncoderBackend,
     EncoderExporter,
+    EncoderLoader,
     EncoderSettings,
     FeatureSettings,
     ImageEncoder,
-    ModelTensor,
+    WeightsSettings,
 )
-from image_encoding.export import ImageEncoderManifest
-from image_encoding.export.model_role import ModelRole
+from image_encoding.export import ImageEncoderManifest, TextEncoderManifest
 
+ONNX_RUNTIME: RuntimeSettings = RuntimeSettings(device=Device.CPU, batch_size=2, runtime=RuntimeKind.ONNX)
 SIZES: tuple[tuple[int, int], ...] = ((40, 30), (31, 64), (32, 32))
 
 
 def _assert_same_features(expected: ImageEncoder, exported: ImageEncoder) -> None:
     images: list[Image.Image] = random_images(*SIZES)
-    references: dict[ModelTensor, Float32Array] = expected.encode_images(images).to_model_tensors()
-    features: dict[ModelTensor, Float32Array] = exported.encode_images(images).to_model_tensors()
+    references: dict[str, Float32Array] = expected.encode_images(images).to_model_tensors()
+    features: dict[str, Float32Array] = exported.encode_images(images).to_model_tensors()
     assert list(features) == list(references)
     for output, values in references.items():
-        np.testing.assert_allclose(features[output], values, rtol=1e-4, atol=2e-5, err_msg=output.name)
+        np.testing.assert_allclose(features[output], values, rtol=1e-4, atol=2e-5, err_msg=output)
     if expected.text_encoder is None:
         assert exported.text_encoder is None
         return
     assert exported.text_encoder is not None
-    assert exported.text_encoder.joint_space == expected.text_encoder.joint_space
+    assert exported.text_encoder.logit_scale == expected.text_encoder.logit_scale
+    assert exported.text_encoder.logit_bias == expected.text_encoder.logit_bias
     texts: list[str] = ["a photo of a Cat", "dog", "a"]
     np.testing.assert_allclose(exported.text_encoder.encode(texts), expected.text_encoder.encode(texts), atol=2e-5)
 
@@ -50,20 +52,24 @@ def _assert_same_features(expected: ImageEncoder, exported: ImageEncoder) -> Non
 def test_onnx_runtime_matches_pytorch(architecture: TinyArchitecture, tmp_path: Path) -> None:
     settings: EncoderSettings = tiny_settings(architecture, tmp_path / "checkpoint")
     EncoderExporter().export(settings, tmp_path / "export")
-    exported: EncoderSettings = replace(settings, weights=str(tmp_path / "export"), runtime=RuntimeKind.ONNX)
-    _assert_same_features(settings.build(), exported.build())
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(exported))
 
 
 @pytest.mark.parametrize("architecture", [TinyArchitecture.CLIP, TinyArchitecture.METACLIP_2, TinyArchitecture.SIGLIP])
 def test_patch_mean_is_exported(architecture: TinyArchitecture, tmp_path: Path) -> None:
     settings: EncoderSettings = tiny_settings(
-        architecture, tmp_path / "checkpoint", parameters={"embedding_pooling": "patch_mean"}
+        architecture, tmp_path / "checkpoint", FeatureSettings(is_patch_mean_embedded=True)
     )
     EncoderExporter().export(settings, tmp_path / "export")
-    exported: EncoderSettings = replace(settings, weights=str(tmp_path / "export"), runtime=RuntimeKind.ONNX)
-    _assert_same_features(settings.build(), exported.build())
-    with pytest.raises(ValueError, match="parameters"):
-        replace(exported, parameters={}).build()
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(exported))
+    with pytest.raises(ValueError, match="features"):
+        EncoderLoader.load(replace(exported, features=FeatureSettings()))
 
 
 @pytest.mark.parametrize("backend", [EncoderBackend.OSNET_AIN, EncoderBackend.CLIP_REID])
@@ -76,13 +82,15 @@ def test_reid_models_are_exported(backend: EncoderBackend, tmp_path: Path) -> No
     torch.save(state, tmp_path / "checkpoint.pth")
     settings: EncoderSettings = EncoderSettings(
         backend=backend,
-        weights=str(tmp_path / "checkpoint.pth"),
-        features=FeatureSettings(is_l2_normalized=True),
-        device=Device.CPU,
+        weights=WeightsSettings(name=str(tmp_path / "checkpoint.pth")),
+        features=FeatureSettings(layers=(1,)),
+        execution=RuntimeSettings(device=Device.CPU),
     )
     EncoderExporter().export(settings, tmp_path / "export")
-    exported: EncoderSettings = replace(settings, weights=str(tmp_path / "export"), runtime=RuntimeKind.ONNX)
-    _assert_same_features(settings.build(), exported.build())
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(exported))
 
 
 def test_triton_matches_pytorch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -98,25 +106,29 @@ def test_triton_matches_pytorch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     )
     monkeypatch.setitem(sys.modules, TritonProtocol.HTTP.client_module, server.client_module())
     served: EncoderSettings = replace(
-        settings, weights=str(tmp_path / "export"), runtime=RuntimeKind.TRITON, triton_url="triton:8000"
+        settings,
+        weights=WeightsSettings(name=str(tmp_path / "export")),
+        execution=replace(ONNX_RUNTIME, runtime=RuntimeKind.TRITON, triton_url="triton:8000"),
     )
-    _assert_same_features(settings.build(), served.build())
+    _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(served))
     assert set(server.requests) == {"tiny_clip_image_encoder", "tiny_clip_text_encoder"}
 
 
 def test_refuses_exports_made_with_other_settings(tmp_path: Path) -> None:
     settings: EncoderSettings = tiny_settings(TinyArchitecture.VIT, tmp_path / "checkpoint")
     EncoderExporter().export(settings, tmp_path / "export")
-    exported: EncoderSettings = replace(settings, weights=str(tmp_path / "export"), runtime=RuntimeKind.ONNX)
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
     with pytest.raises(ValueError, match="features"):
-        replace(exported, features=FeatureSettings()).build()
+        EncoderLoader.load(replace(exported, features=FeatureSettings()))
     with pytest.raises(ValueError, match="backend"):
-        replace(exported, backend=EncoderBackend.CLIP).build()
+        EncoderLoader.load(replace(exported, backend=EncoderBackend.CLIP))
     with pytest.raises(ValueError, match="runtime"):
-        replace(exported, runtime=RuntimeKind.TRITON).build()
+        EncoderLoader.load(replace(exported, execution=replace(ONNX_RUNTIME, runtime=RuntimeKind.TRITON)))
     with pytest.raises(ValueError, match="PYTORCH|pytorch"):
         EncoderExporter().export(exported, tmp_path / "again")
-    replace(exported, weights_license=License.MIT).build()
+    EncoderLoader.load(replace(exported, weights=replace(exported.weights, license=License.MIT)))
 
 
 def test_refuses_to_export_naflex(tmp_path: Path) -> None:
@@ -128,8 +140,10 @@ def test_refuses_to_export_naflex(tmp_path: Path) -> None:
 @pytest.mark.parametrize("architecture", [TinyArchitecture.CLIP, TinyArchitecture.SIGLIP])
 def test_each_model_holds_the_weights_of_its_own_side(architecture: TinyArchitecture, tmp_path: Path) -> None:
     EncoderExporter().export(tiny_settings(architecture, tmp_path / "checkpoint"), tmp_path / "export")
-    for role, other_side in ((ModelRole.IMAGE_ENCODER, "text_model"), (ModelRole.TEXT_ENCODER, "vision_model")):
-        model: onnx.ModelProto = onnx.load(str(tmp_path / "export" / f"{role}.onnx"), load_external_data=False)
+    for manifest, other_side in ((ImageEncoderManifest, "text_model"), (TextEncoderManifest, "vision_model")):
+        model: onnx.ModelProto = onnx.load(
+            str(tmp_path / "export" / f"{manifest.MODEL_NAME}.onnx"), load_external_data=False
+        )
         names: list[str] = [initializer.name for initializer in model.graph.initializer]
         assert names
         assert not [name for name in names if other_side in name]

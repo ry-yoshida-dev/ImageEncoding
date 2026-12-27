@@ -3,69 +3,36 @@ Images to global and local features, from the last or any intermediate layer, wi
 SigLIP and person re-identification models, and texts into the joint space of CLIP and SigLIP.
 """
 
-from .backends import EncoderBackend, EncoderParameters
-from .backends.cnn import ConvnextParameters, OsnetAinParameters, ResnetParameters
-from .backends.vision_transformer import (
-    ClipEmbeddingPooling,
-    ClipParameters,
-    ClipReidParameters,
-    DinoParameters,
-    SiglipEmbeddingPooling,
-    SiglipParameters,
-    VitParameters,
-)
-from .encoder import ImageEncoder
+from .backends import EncoderBackend
+from .encoder_loader import EncoderLoader
 from .export import EncoderExporter
-from .features import (
+from .image_encoder import ImageEncoder
+from .presets import ENCODER_PRESETS
+from .results import (
     ClassTokenFeatures,
     CnnFeatures,
-    FeatureSettings,
     GlobalOnlyFeatures,
     ImageFeatures,
-    JointImageFeatures,
     LayerFeatures,
-    ModelTensor,
-    PooledCnnFeatures,
-    PooledTokenFeatures,
-    TensorKind,
-    VisionTransformerFeatures,
+    PatchTokenFeatures,
 )
-from .joint_space import JointSpace
-from .presets import ENCODER_PRESETS
-from .score_activation import ScoreActivation
-from .settings import EncoderSettings
+from .settings import EncoderSettings, FeatureSettings, WeightsSettings
 from .text_encoder import TextEncoder
 
 __all__ = [
     "ENCODER_PRESETS",
     "ClassTokenFeatures",
     "CnnFeatures",
-    "GlobalOnlyFeatures",
-    "JointImageFeatures",
-    "PooledCnnFeatures",
-    "PooledTokenFeatures",
-    "VisionTransformerFeatures",
-    "ClipEmbeddingPooling",
-    "ClipParameters",
-    "ClipReidParameters",
-    "ConvnextParameters",
-    "DinoParameters",
-    "EncoderExporter",
     "EncoderBackend",
-    "EncoderParameters",
+    "EncoderExporter",
+    "EncoderLoader",
     "EncoderSettings",
-    "TensorKind",
-    "ModelTensor",
     "FeatureSettings",
+    "GlobalOnlyFeatures",
     "ImageEncoder",
     "ImageFeatures",
-    "JointSpace",
     "LayerFeatures",
-    "OsnetAinParameters",
-    "ResnetParameters",
-    "ScoreActivation",
-    "SiglipEmbeddingPooling",
-    "SiglipParameters",
+    "PatchTokenFeatures",
     "TextEncoder",
-    "VitParameters",
+    "WeightsSettings",
 ]

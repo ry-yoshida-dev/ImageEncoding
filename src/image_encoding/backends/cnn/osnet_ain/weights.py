@@ -5,10 +5,8 @@ The code and the Hugging Face repository are under the MIT license. The digest i
 """
 
 from file_downloader import HuggingFaceSource, RemoteFile
-from license_kit import DatasetTerms, License, LicenseCombination, WorkOrigin
+from license_kit import DatasetTerms, License, WorkOrigin
 from model_downloader import ModelCatalog, ModelWeights, WeightFormat
-
-from ...msmt17_terms import MSMT17_TERMS
 
 OSNET_AIN_WEIGHTS: ModelCatalog = ModelCatalog(
     (
@@ -28,13 +26,13 @@ OSNET_AIN_WEIGHTS: ModelCatalog = ModelCatalog(
                 size_bytes=17293009,
             ),
             weight_format=WeightFormat.PICKLE,
-            weights_license=LicenseCombination(parts=(License.MIT, MSMT17_TERMS)),
+            weights_license=License.MIT,
             origin=WorkOrigin(
                 authors="Kaiyang Zhou et al., University of Surrey",
                 project_url="https://github.com/KaiyangZhou/deep-person-reid",
                 paper_url="https://arxiv.org/abs/1910.06827",
             ),
-            training_datasets=(DatasetTerms.IMAGENET_1K,),
+            training_datasets=(DatasetTerms.IMAGENET_1K, DatasetTerms.MSMT17),
         ),
     )
 )

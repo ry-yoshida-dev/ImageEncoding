@@ -4,8 +4,7 @@ from license_kit import UseAssessment
 from model_downloader import ModelDownloader
 from model_loader.transformers import TransformersLoader
 
-from ..backends import EncoderParameters
-from ..encoder import ImageEncoder
+from ..image_encoder import ImageEncoder
 from ..settings import EncoderSettings
 from ..text_encoder import TextEncoder
 from .manifest import ImageEncoderManifest
@@ -25,7 +24,7 @@ class EncoderExportLoader:
         Parameters
         ----------
         settings : EncoderSettings
-            Export directory as ``weights``, with the backend, parameters, features and ``runtime`` it was made with.
+            Export directory as ``weights.name``, with the backend, features and ``runtime`` it was made with.
         model_downloader : ModelDownloader
             Its use policy is checked for the weights the export was made from; nothing is downloaded.
 
@@ -37,16 +36,16 @@ class EncoderExportLoader:
         Raises
         ------
         FileNotFoundError
-            If ``weights`` is not an export directory.
+            If ``weights.name`` is not an export directory.
         ValueError
-            If the export was made with another backend, parameters, features or runtime.
+            If the export was made with another backend, features or runtime.
         license_kit.UseRestrictionError
             If the licensing does not permit the intended use.
         """
-        directory: Path = Path(settings.weights)
+        directory: Path = Path(settings.weights.name)
         manifest: ImageEncoderManifest = ImageEncoderManifest.read(directory)
         use_assessment: UseAssessment | None = model_downloader.assess(
-            settings.backend_parameters.WEIGHTS, manifest.source_weights, licensing=settings.weights_license
+            settings.backend.checkpoint_loader.WEIGHTS, manifest.source_weights, licensing=settings.weights.license
         )
         cls._check(settings, manifest, directory)
         # The image processor and the tokenizer were saved as in a checkpoint folder, without its models.
@@ -56,20 +55,16 @@ class EncoderExportLoader:
         return ImageEncoder(
             settings,
             processors.load_image_processor(),
-            settings.open_model(directory, manifest.image_encoder),
+            settings.execution.open_model(directory, manifest.image_encoder),
             cls._text_encoder(settings, directory, processors),
             use_assessment,
         )
 
     @staticmethod
     def _check(settings: EncoderSettings, manifest: ImageEncoderManifest, directory: Path) -> None:
-        manifest.check_runtime(settings.runtime, directory)
-        parameters: EncoderParameters = EncoderSettings(
-            backend=manifest.backend, parameters=manifest.parameters, weights=manifest.source_weights
-        ).backend_parameters
+        manifest.check_runtime(settings.execution.runtime, directory)
         for name, exported, requested in (
             ("backend", manifest.backend, settings.backend),
-            ("parameters", parameters, settings.backend_parameters),
             ("features", manifest.features, settings.features),
         ):
             if exported != requested:
@@ -79,13 +74,14 @@ class EncoderExportLoader:
 
     @staticmethod
     def _text_encoder(settings: EncoderSettings, directory: Path, processors: TransformersLoader) -> TextEncoder | None:
-        if not settings.backend_parameters.IS_JOINT_SPACE_INCLUDED:
+        if not settings.backend.checkpoint_loader.IS_JOINT_SPACE_INCLUDED:
             return None
         manifest: TextEncoderManifest = TextEncoderManifest.read(directory)
         return TextEncoder(
             processors.load_tokenizer(),
-            settings.open_model(directory, manifest.text_encoder),
-            manifest.joint_space,
+            settings.execution.open_model(directory, manifest.text_encoder),
+            logit_scale=manifest.logit_scale,
+            logit_bias=manifest.logit_bias,
             token_limit=manifest.token_limit,
             is_lowercased=manifest.is_lowercased,
         )

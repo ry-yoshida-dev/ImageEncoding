@@ -1,3 +1,3 @@
-from .parameters import ResnetParameters
+from .checkpoint_loader import ResnetCheckpointLoader
 
-__all__ = ["ResnetParameters"]
+__all__ = ["ResnetCheckpointLoader"]

@@ -1,3 +1,3 @@
-from .parameters import OsnetAinParameters
+from .checkpoint_loader import OsnetAinCheckpointLoader
 
-__all__ = ["OsnetAinParameters"]
+__all__ = ["OsnetAinCheckpointLoader"]

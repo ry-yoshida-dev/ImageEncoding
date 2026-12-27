@@ -44,7 +44,7 @@ class TinyArchitecture(StrEnum):
         """
         Whether the architecture has a text model.
         """
-        return self.backend.parameters_type.IS_JOINT_SPACE_INCLUDED
+        return self.backend.checkpoint_loader.IS_JOINT_SPACE_INCLUDED
 
     @property
     def is_grid_shared(self) -> bool:

@@ -3,7 +3,7 @@ from pathlib import Path
 from inference_engine import OnnxExportSettings
 from model_downloader import ModelDownloader
 
-from ...backends import LoadedModels
+from ...loading import CheckpointLoader
 from ...settings import EncoderSettings
 from ..manifest import ImageEncoderManifest
 from .source import EncoderOnnxSource
@@ -13,7 +13,7 @@ class EncoderExporter:
     """
     Exports a checkpoint of any backend to ONNX with a dynamic batch size, for ONNX Runtime or a Triton server.
 
-    The settings then name the export directory as ``weights``, with ``runtime`` ``ONNX`` or ``TRITON``.
+    The settings then name the export directory as ``weights.name``, with ``execution.runtime`` ``ONNX`` or ``TRITON``.
     """
 
     def export(
@@ -30,7 +30,7 @@ class EncoderExporter:
         Parameters
         ----------
         settings : EncoderSettings
-            Backend, weights and features; ``device`` and ``precision`` are ignored, exported models are float32.
+            Backend, weights and features; ``execution`` is ignored, exported models are float32.
         directory : Path
             Directory to write; created when missing.
         export_settings : OnnxExportSettings | None
@@ -49,16 +49,18 @@ class EncoderExporter:
         license_kit.UseRestrictionError
             If the licensing does not permit the intended use.
         ValueError
-            If ``settings.runtime`` is not ``PYTORCH``, the weights have an architecture the backend does not run, or
-            every image has its own patch grid, as in SigLIP 2 NaFlex.
+            If ``settings.execution.runtime`` is not ``PYTORCH``, the settings have an option the backend would have to
+            ignore, the weights have an architecture the backend does
+            not run, or every image has its own patch grid, as in SigLIP 2 NaFlex.
         """
-        settings.check_exportable()
-        loaded: LoadedModels = settings.backend_parameters.load(
-            settings.weights,
-            settings.weights_license,
-            ModelDownloader() if model_downloader is None else model_downloader,
-            settings.features,
+        settings.execution.check_exportable()
+        checkpoint_loader: type[CheckpointLoader] = settings.backend.checkpoint_loader
+        checkpoint_loader.check(settings.weights, settings.features)
+        image_model, image_processor, text_model = checkpoint_loader.load(
+            settings.weights, settings.features, ModelDownloader() if model_downloader is None else model_downloader
         )
-        source: EncoderOnnxSource = EncoderOnnxSource(settings=settings, loaded=loaded)
+        source: EncoderOnnxSource = EncoderOnnxSource(
+            settings=settings, image_model=image_model, image_processor=image_processor, text_model=text_model
+        )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
-        return targets.exporter(directory, settings.weights).export_checkpoint(source)
+        return targets.exporter(directory, settings.weights.name).export_checkpoint(source)

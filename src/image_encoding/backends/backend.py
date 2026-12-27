@@ -1,14 +1,14 @@
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from .cnn import ConvnextParameters, OsnetAinParameters, ResnetParameters
-from .parameters import EncoderParameters
-from .vision_transformer import ClipParameters, ClipReidParameters, DinoParameters, SiglipParameters, VitParameters
+if TYPE_CHECKING:
+    from ..loading import CheckpointLoader
 
 
 class EncoderBackend(StrEnum):
     """
     Model series ``EncoderSettings`` chooses from, one per folder under ``backends/cnn`` and
-    ``backends/vision_transformer``.
+    ``backends/vit``.
 
     Attributes
     ----------
@@ -43,29 +43,45 @@ class EncoderBackend(StrEnum):
     CLIP_REID = "clip_reid"
 
     @property
-    def parameters_type(self) -> type[EncoderParameters]:
+    def checkpoint_loader(self) -> "type[CheckpointLoader]":
         """
-        Parameter dataclass of the backend, which the ``parameters`` section of the settings builds.
+        What loads the checkpoints of the backend, importing the models of this backend only.
 
         Returns
         -------
-        type[EncoderParameters]
-            The dataclass in the folder of the backend.
+        type[CheckpointLoader]
+            The class in the folder of the backend.
         """
         match self:
             case EncoderBackend.RESNET:
-                return ResnetParameters
+                from .cnn.resnet import ResnetCheckpointLoader
+
+                return ResnetCheckpointLoader
             case EncoderBackend.CONVNEXT:
-                return ConvnextParameters
+                from .cnn.convnext import ConvnextCheckpointLoader
+
+                return ConvnextCheckpointLoader
             case EncoderBackend.OSNET_AIN:
-                return OsnetAinParameters
+                from .cnn.osnet_ain import OsnetAinCheckpointLoader
+
+                return OsnetAinCheckpointLoader
             case EncoderBackend.VIT:
-                return VitParameters
+                from .vit.vision_transformer import VitCheckpointLoader
+
+                return VitCheckpointLoader
             case EncoderBackend.DINO:
-                return DinoParameters
+                from .vit.dino import DinoCheckpointLoader
+
+                return DinoCheckpointLoader
             case EncoderBackend.CLIP:
-                return ClipParameters
+                from .vit.clip import ClipCheckpointLoader
+
+                return ClipCheckpointLoader
             case EncoderBackend.SIGLIP:
-                return SiglipParameters
+                from .vit.siglip import SiglipCheckpointLoader
+
+                return SiglipCheckpointLoader
             case EncoderBackend.CLIP_REID:
-                return ClipReidParameters
+                from .vit.clip_reid import ClipReidCheckpointLoader
+
+                return ClipReidCheckpointLoader

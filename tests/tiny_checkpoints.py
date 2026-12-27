@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import torch
-from inference_engine import Device
+from inference_engine import Device, RuntimeSettings
 from tiny_architecture import TinyArchitecture
 from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
@@ -37,7 +37,7 @@ from transformers import (
     ViTModel,
 )
 
-from image_encoding import EncoderSettings, FeatureSettings
+from image_encoding import EncoderSettings, FeatureSettings, WeightsSettings
 
 IMAGE_SIZE: int = 32
 PATCH_SIZE: int = 8
@@ -171,18 +171,15 @@ def tiny_settings(
     architecture: TinyArchitecture,
     directory: Path,
     features: FeatureSettings | None = None,
-    parameters: dict[str, object | None] | None = None,
 ) -> EncoderSettings:
     """
     Save a tiny checkpoint and describe it, with every layer and, where images share a grid, local features.
     """
     return EncoderSettings(
         backend=architecture.backend,
-        parameters={} if parameters is None else parameters,
-        weights=str(save_checkpoint(architecture, directory)),
+        weights=WeightsSettings(name=str(save_checkpoint(architecture, directory))),
         features=FeatureSettings(layers=(0, 1, -1), is_local_included=architecture.is_grid_shared)
         if features is None
         else features,
-        batch_size=2,
-        device=Device.CPU,
+        execution=RuntimeSettings(device=Device.CPU, batch_size=2),
     )

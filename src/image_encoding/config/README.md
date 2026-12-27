@@ -4,7 +4,7 @@
 
 YAML presets, each naming pinned weights with the settings they run with, loaded with `ENCODER_PRESETS.load("clip/openai_vit_b16")`, `image-encode --preset clip/openai_vit_b16`, or `config@_global_: clip/openai_vit_b16` in the defaults list of a Hydra config whose `hydra.searchpath` holds `pkg://image_encoding`. The folders mirror `backend`. Every field of `EncoderSettings` is written out, so a Hydra override of any needs no `+`.
 
-To run other weights, replace `weights` and state their license in `weights_license`.
+To run other weights, replace `weights.name` and state their license in `weights.license`.
 
 ## Components
 
@@ -24,42 +24,41 @@ To run other weights, replace `weights` and state their license in `weights_lice
 ```yaml
 encoder:
   backend: clip
-  parameters:
+  weights:
+    name: clip-vit-base-patch16
+    license: null
     revision: null
     is_pickle_allowed: false
-    is_layer_normalized: true
-    embedding_pooling: class_token
-  weights: clip-vit-base-patch16
-  weights_license: null
   features:
     layers: []
     is_local_included: true
-    is_l2_normalized: false
-  batch_size: 16
-  is_resized_on_cpu: false
-  device: auto
-  precision: float32
-  runtime: pytorch
-  onnx_runtime:
-    accelerator: auto
-    tensorrt:
-      is_fp16_enabled: false
-      is_bf16_enabled: false
-      engine_cache_directory: null
-      timing_cache_directory: null
-      max_workspace_bytes: null
-      builder_optimization_level: 3
-    cuda:
-      memory_limit_bytes: null
-      arena_extend_strategy: next_power_of_two
-      convolution_algorithm_search: exhaustive
-      is_tf32_enabled: true
-    coreml:
-      compute_units: all
-      model_format: ml_program
-      specialization_strategy: default
-      is_low_precision_gpu_accumulation_allowed: false
-      model_cache_directory: null
-  triton_url: localhost:8000
-  triton_protocol: http
+    is_layer_normalized: true
+    is_patch_mean_embedded: false
+  execution:
+    device: auto
+    precision: float32
+    batch_size: 16
+    runtime: pytorch
+    onnx_runtime:
+      accelerator: auto
+      tensorrt:
+        is_fp16_enabled: false
+        is_bf16_enabled: false
+        engine_cache_directory: null
+        timing_cache_directory: null
+        max_workspace_bytes: null
+        builder_optimization_level: 3
+      cuda:
+        memory_limit_bytes: null
+        arena_extend_strategy: next_power_of_two
+        convolution_algorithm_search: exhaustive
+        is_tf32_enabled: true
+      coreml:
+        compute_units: all
+        model_format: ml_program
+        specialization_strategy: default
+        is_low_precision_gpu_accumulation_allowed: false
+        model_cache_directory: null
+    triton_url: localhost:8000
+    triton_protocol: http
 ```

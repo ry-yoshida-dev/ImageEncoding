@@ -1,4 +1,4 @@
 from .exporter import EncoderExporter
 from .source import EncoderOnnxSource
 
-__all__ = ["EncoderOnnxSource", "EncoderExporter"]
+__all__ = ["EncoderExporter", "EncoderOnnxSource"]

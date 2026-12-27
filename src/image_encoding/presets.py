@@ -10,6 +10,6 @@ ENCODER_PRESETS: PresetCatalog[EncoderSettings] = PresetCatalog(
 """
 The YAML presets under ``config``, by ``<backend>/<name>``.
 
-``ENCODER_PRESETS.load("clip/openai_vit_b16").build()`` is the shortest way to an encoder, and ``load_file`` reads an
-edited copy of a preset.
+``EncoderLoader.load(ENCODER_PRESETS.load("clip/openai_vit_b16"))`` is the shortest way to an encoder, and
+``load_file`` reads an edited copy of a preset.
 """

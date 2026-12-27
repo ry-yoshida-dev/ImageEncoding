@@ -3,7 +3,7 @@ from typing import ClassVar, override
 
 import torch
 
-from ....features import TensorLayout
+from ....results import TensorLayout
 from ..feature_map_model import FeatureMapImageModel
 from .convolution_layer import ConvolutionLayer
 from .omni_scale_block import OmniScaleBlock
@@ -13,12 +13,12 @@ class OsnetAinImageModel(FeatureMapImageModel):
     """
     OSNet-AIN x1.0, an omni-scale CNN with instance normalization where architecture search placed it.
 
-    The head is the 512-dimensional vector the authors evaluate: the averaged last feature map through a linear layer,
-    batch normalization and ReLU. There is no further BN neck. The layers are the stem and the output of every stage,
-    ``conv2`` to ``conv5``. Parameter names are those of the authors' checkpoints.
+    The embedding is the 512-dimensional vector the authors evaluate: the averaged last feature map through a linear
+    layer, batch normalization and ReLU. There is no further BN neck. The layers are the stem and the output of every
+    stage, ``conv2`` to ``conv5``. Parameter names are those of the authors' checkpoints.
     """
 
-    HEAD_SIZE: ClassVar[int] = 512
+    EMBEDDING_SIZE: ClassVar[int] = 512
     CLASSIFIER_PREFIX: ClassVar[str] = "classifier."
     LAYER_COUNT: ClassVar[int] = 5
 
@@ -47,7 +47,7 @@ class OsnetAinImageModel(FeatureMapImageModel):
         )
         self.conv5: ConvolutionLayer = ConvolutionLayer(512, 512)
         self.fc: torch.nn.Sequential = torch.nn.Sequential(
-            torch.nn.Linear(512, self.HEAD_SIZE), torch.nn.BatchNorm1d(self.HEAD_SIZE), torch.nn.ReLU()
+            torch.nn.Linear(512, self.EMBEDDING_SIZE), torch.nn.BatchNorm1d(self.EMBEDDING_SIZE), torch.nn.ReLU()
         )
 
     @classmethod
@@ -79,11 +79,11 @@ class OsnetAinImageModel(FeatureMapImageModel):
         return model
 
     @override
-    def _feature_maps_and_head(self, pixel_values: torch.Tensor) -> tuple[tuple[torch.Tensor, ...], torch.Tensor]:
+    def _feature_maps_and_embedding(self, pixel_values: torch.Tensor) -> tuple[tuple[torch.Tensor, ...], torch.Tensor]:
         stem: torch.Tensor = self.maxpool(self.conv1(pixel_values))
         second: torch.Tensor = self.conv2(stem)
         third: torch.Tensor = self.conv3(self.pool2(second))
         fourth: torch.Tensor = self.conv4(self.pool3(third))
         fifth: torch.Tensor = self.conv5(fourth)
-        head: torch.Tensor = self.fc(fifth.mean(dim=(2, 3)))
-        return (stem, second, third, fourth, fifth), head
+        embedding: torch.Tensor = self.fc(fifth.mean(dim=(2, 3)))
+        return (stem, second, third, fourth, fifth), embedding

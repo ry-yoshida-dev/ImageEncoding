@@ -1,3 +1,3 @@
-from .parameters import ConvnextParameters
+from .checkpoint_loader import ConvnextCheckpointLoader
 
-__all__ = ["ConvnextParameters"]
+__all__ = ["ConvnextCheckpointLoader"]
