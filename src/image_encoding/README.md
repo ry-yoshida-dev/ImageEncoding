@@ -2,21 +2,20 @@
 
 ## Overview
 
-`EncoderSettings` builds an `ImageEncoder`: the backend loads the models of a checkpoint, `features` turns their layers into global and local features, and a runtime of `inference_engine` runs the result. CLIP and SigLIP also get a `TextEncoder`.
+`EncoderLoader` turns `EncoderSettings` into an `ImageEncoder`: the backend loads the models of a checkpoint, its image model returns the features the settings ask for, and a runtime of `inference_engine` runs the result. CLIP and SigLIP also get a `TextEncoder`.
 
 ## Components
 
 | Component | Description |
 | --------- | ----------- |
-| [settings.py](./settings.py) | `EncoderSettings`, everything an encoder is built from. |
-| [presets.py](./presets.py) | `ENCODER_PRESETS`, the packaged presets by name. |
-| [encoder.py](./encoder.py) | `ImageEncoder`, images to features in mini-batches, as NumPy arrays or tensors on the device. |
+| [encoder_loader.py](./encoder_loader.py) | `EncoderLoader`, settings to a loaded encoder, from a checkpoint or an export. |
+| [image_encoder.py](./image_encoder.py) | `ImageEncoder`, images to features in mini-batches, as NumPy arrays or tensors on the device. |
 | [text_encoder.py](./text_encoder.py) | `TextEncoder`, texts to embeddings in the joint space of CLIP and SigLIP. |
-| [joint_space.py](./joint_space.py) | `JointSpace`, how image and text embeddings compare: logit scale, bias, scores. |
-| [score_activation.py](./score_activation.py) | `ScoreActivation`, whether logits become scores by softmax or sigmoid. |
-| [backends/](./backends/README.md) | The model implementations, one folder each. |
-| [pretrained/](./pretrained/README.md) | Finding, checking and opening published weights. |
-| [features/](./features/README.md) | Which features are taken from a model, and the result holding them. |
-| [exports/](./exports/README.md) | Exports to ONNX Runtime and Triton. |
+| [settings/](./settings/README.md) | `EncoderSettings`, everything an encoder is built from. |
+| [presets.py](./presets.py) | `ENCODER_PRESETS`, the packaged presets by name. |
+| [results/](./results/README.md) | What encoding images returns: `ImageFeatures`, and the features of one layer per family of models. |
+| [backends/](./backends/README.md) | The models: CNNs and Vision Transformers. |
+| [loading/](./loading/README.md) | Loading the weights of a model, as far as it is the same for every backend, and the base classes of the models. |
+| [export/](./export/README.md) | Exports to ONNX, for ONNX Runtime and Triton. |
 | [config/](./config/README.md) | YAML presets. |
 | [cli/](./cli/README.md) | The `image-encode` command. |

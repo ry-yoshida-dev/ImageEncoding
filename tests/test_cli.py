@@ -13,7 +13,10 @@ from image_encoding.cli import EncodeCommand
 def _config(tmp_path: Path) -> Path:
     path: Path = tmp_path / "encoder.yaml"
     checkpoint: Path = save_checkpoint(TinyArchitecture.CLIP, tmp_path / "checkpoint")
-    path.write_text(f"encoder:\n  backend: clip\n  weights: {checkpoint}\n  device: cpu\n", encoding="utf-8")
+    path.write_text(
+        f"encoder:\n  backend: clip\n  weights:\n    name: {checkpoint}\n  execution:\n    device: cpu\n",
+        encoding="utf-8",
+    )
     return path
 
 
@@ -40,22 +43,21 @@ def test_writes_one_file_per_image_and_texts(tmp_path: Path) -> None:
     with np.load(output / "first.npz") as arrays:
         assert set(arrays.files) == {
             "global_feature",
-            "local_feature",
-            "joint_embedding",
+            "local_feature_map",
             "layer_1_global_feature",
-            "layer_1_local_feature",
+            "layer_1_local_feature_map",
         }
-        assert arrays["global_feature"].shape == (16,)
-        assert arrays["local_feature"].shape == (16, 4, 4)
+        assert arrays["global_feature"].shape == (8,)
+        assert arrays["local_feature_map"].shape == (16, 4, 4)
     with np.load(output / "texts.npz") as arrays:
-        assert arrays["joint_embedding"].shape == (2, 8)
+        assert arrays["embedding"].shape == (2, 8)
         assert list(arrays["text"]) == ["a photo of a cat", "dog"]
 
 
 def test_lists_presets() -> None:
     output: io.StringIO = io.StringIO()
     EncodeCommand.run(["--list-presets"], output, io.StringIO())
-    assert "vision_transformer/dinov2_base" in output.getvalue().splitlines()
+    assert "dino/v2_base" in output.getvalue().splitlines()
 
 
 @pytest.mark.parametrize(
@@ -63,7 +65,7 @@ def test_lists_presets() -> None:
     [
         [],
         ["--texts", "cat"],
-        ["--preset", "vision_transformer/dinov2_base", "--texts", "cat"],
+        ["--preset", "dino/v2_base", "--texts", "cat"],
         ["--preset", "clip/unknown", "--texts", "cat"],
         ["missing.png", "--preset", "clip/openai_vit_b16"],
     ],

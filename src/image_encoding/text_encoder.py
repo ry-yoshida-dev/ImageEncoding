@@ -6,23 +6,22 @@ from array_type import Float32Array
 from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
-from .backends import TextModel
-from .backends.model_io import TextModelInput
-from .features import FeatureKind
-from .joint_space import JointSpace
+from .loading import TextModel
 
 
 class TextEncoder:
     """
     Embeds texts into the joint image-text space of a CLIP or SigLIP checkpoint, on any runtime, where they compare
-    with the ``embedding`` of ``ImageFeatures`` through ``joint_space``.
+    with the ``global_feature`` of ``ImageFeatures`` by cosine similarity.
 
     Texts are tokenized as the model was trained and padded to its full text positions.
 
     Attributes
     ----------
-    joint_space : JointSpace
-        Logit scale, logit bias and score activation of the checkpoint.
+    logit_scale : float
+        Learned factor of cosine similarities between images and texts, already exponentiated.
+    logit_bias : float
+        Learned offset of the scaled similarities; ``0.0`` for CLIP.
     token_limit : int
         Most tokens of a text, special tokens included.
     """
@@ -30,9 +29,10 @@ class TextEncoder:
     def __init__(
         self,
         tokenizer: PreTrainedTokenizerBase,
-        graph: ModelRuntime,
-        joint_space: JointSpace,
+        model: ModelRuntime,
         *,
+        logit_scale: float,
+        logit_bias: float,
         token_limit: int,
         is_lowercased: bool,
     ) -> None:
@@ -41,19 +41,22 @@ class TextEncoder:
         ----------
         tokenizer : PreTrainedTokenizerBase
             Tokenizer of the checkpoint.
-        graph : ModelRuntime
-            Graph from tokenizer arrays to unnormalized embeddings.
-        joint_space : JointSpace
-            How image and text embeddings compare.
+        model : ModelRuntime
+            Model from tokenizer arrays to unnormalized embeddings.
+        logit_scale : float
+            Learned factor of cosine similarities between images and texts, already exponentiated.
+        logit_bias : float
+            Learned offset of the scaled similarities; ``0.0`` for CLIP.
         token_limit : int
             Text positions of the model, which every text is padded to.
         is_lowercased : bool
             Whether the model was trained on lowercased texts.
         """
-        self.joint_space: JointSpace = joint_space
+        self.logit_scale: float = logit_scale
+        self.logit_bias: float = logit_bias
         self.token_limit: int = token_limit
         self._tokenizer: PreTrainedTokenizerBase = tokenizer
-        self._graph: ModelRuntime = graph
+        self._model: ModelRuntime = model
         self._is_lowercased: bool = is_lowercased
 
     @classmethod
@@ -75,8 +78,9 @@ class TextEncoder:
         """
         return cls(
             model.tokenizer,
-            TorchModelRuntime(model, runtime, [name.value for name in model.INPUTS], [FeatureKind.EMBEDDING.value]),
-            model.joint_space,
+            TorchModelRuntime(model, runtime, model.INPUT_NAMES, [TextModel.OUTPUT_NAME]),
+            logit_scale=model.logit_scale,
+            logit_bias=model.logit_bias,
             token_limit=model.token_limit,
             is_lowercased=model.IS_LOWERCASED,
         )
@@ -131,7 +135,7 @@ class TextEncoder:
         batch_size: int = 256,
     ) -> torch.Tensor:
         """
-        Embed texts into a float32 tensor left on the device of the graph.
+        Embed texts into a float32 tensor left on the device of the model.
 
         Parameters
         ----------
@@ -168,7 +172,7 @@ class TextEncoder:
 
     def _check_lengths(self, prepared: list[str], texts: Sequence[str]) -> None:
         encoding: BatchEncoding = self._tokenizer(prepared)
-        token_ids: list[list[int]] = cast(list[list[int]], encoding[TextModelInput.INPUT_IDS.value])
+        token_ids: list[list[int]] = cast(list[list[int]], encoding["input_ids"])
         lengths: list[int] = [len(ids) for ids in token_ids]
         longest: int = max(range(len(texts)), key=lengths.__getitem__)
         if lengths[longest] > self.token_limit:
@@ -180,7 +184,7 @@ class TextEncoder:
         encoding: BatchEncoding = self._tokenizer(
             texts, padding="max_length", max_length=self.token_limit, truncation=True, return_tensors="pt"
         )
-        outputs: dict[str, torch.Tensor] = self._graph.run_tensors(
-            self._graph.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
+        outputs: dict[str, torch.Tensor] = self._model.run_tensors(
+            self._model.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
         )
-        return outputs[FeatureKind.EMBEDDING.value].float()
+        return outputs[TextModel.OUTPUT_NAME].float()

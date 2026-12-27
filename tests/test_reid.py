@@ -6,7 +6,7 @@ import pytest
 import torch
 from array_type import Float32Array
 from assertions import assert_close
-from inference_engine import Device
+from inference_engine import Device, RuntimeSettings
 from model_downloader import DownloadedModel, ModelDownloader, ModelWeights
 from PIL import Image
 from reid_reference import clip_reid_vision_transformer, osnet_ain
@@ -14,14 +14,14 @@ from sample_images import random_images
 
 from image_encoding import (
     EncoderBackend,
+    EncoderLoader,
     EncoderSettings,
-    FeatureExtraction,
+    FeatureSettings,
     ImageEncoder,
     ImageFeatures,
-    LayerFeatures,
+    WeightsSettings,
 )
-from image_encoding.backends.osnet_ain.weights import OSNET_AIN_WEIGHTS
-from image_encoding.pretrained.reid import ReidCheckpoint
+from image_encoding.backends.cnn.osnet_ain.weights import OSNET_AIN_WEIGHTS
 
 CROP_SIZES: tuple[tuple[int, int], ...] = ((60, 150), (128, 256), (31, 47))
 
@@ -38,24 +38,30 @@ def _reference_pixels(images: list[Image.Image], mean: list[float], deviation: l
 
 
 def _settings(
-    backend: EncoderBackend, state: dict[str, torch.Tensor], directory: Path, features: FeatureExtraction
+    backend: EncoderBackend, state: dict[str, torch.Tensor], directory: Path, features: FeatureSettings
 ) -> EncoderSettings:
     path: Path = directory / "checkpoint.pth"
     # Saved as DataParallel training does.
     torch.save({"state_dict": {f"module.{name}": values for name, values in state.items()}}, path)
-    return EncoderSettings(backend=backend, weights=str(path), features=features, device=Device.CPU, batch_size=2)
+    return EncoderSettings(
+        backend=backend,
+        weights=WeightsSettings(name=str(path)),
+        features=features,
+        execution=RuntimeSettings(device=Device.CPU, batch_size=2),
+    )
 
 
 def test_osnet_ain_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
     reference: torch.nn.Module = osnet_ain()
     images: list[Image.Image] = random_images(*CROP_SIZES)
-    encoder: ImageEncoder = _settings(
-        EncoderBackend.OSNET_AIN, reference.state_dict(), tmp_path, FeatureExtraction()
-    ).build()
+    encoder: ImageEncoder = EncoderLoader.load(
+        _settings(EncoderBackend.OSNET_AIN, reference.state_dict(), tmp_path, FeatureSettings())
+    )
     pixels: torch.Tensor = encoder.image_processor(images=images, return_tensors="pt")["pixel_values"]
     features: ImageFeatures[Float32Array] = encoder.encode_images(images)
     with torch.inference_mode():
         assert_close(features.global_feature, reference(pixels), 1e-5)
+        assert_close(features.last.global_feature, features.local_feature.mean(axis=(2, 3)), 1e-5)
         # Feature maps reach about 10, where float32 rounding differs by some 1e-5 between batch sizes and CPUs.
         assert_close(features.local_feature, reference(pixels, return_featuremaps=True), 1e-4)
     assert features.global_feature.shape == (3, 512)
@@ -67,12 +73,10 @@ def test_osnet_ain_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
 def test_osnet_ain_layers_are_its_stages(tmp_path: Path) -> None:
     reference: torch.nn.Module = osnet_ain()
     settings: EncoderSettings = _settings(
-        EncoderBackend.OSNET_AIN, reference.state_dict(), tmp_path, FeatureExtraction(layers=(0, 1, 2, 3, 4))
+        EncoderBackend.OSNET_AIN, reference.state_dict(), tmp_path, FeatureSettings(layers=(0, 1, 2, 3, 4))
     )
-    layers: tuple[LayerFeatures[Float32Array], ...] = settings.build().encode_images(random_images((128, 256))).layers
-    shapes: list[tuple[int, ...] | None] = [
-        None if layer.local_feature is None else layer.local_feature.shape[1:] for layer in layers
-    ]
+    features: ImageFeatures[Float32Array] = EncoderLoader.load(settings).encode_images(random_images((128, 256)))
+    shapes: list[tuple[int, ...]] = [layer.local_feature.shape[1:] for layer in features.layers.values()]
     assert shapes == [(64, 64, 32), (256, 64, 32), (384, 32, 16), (512, 16, 8), (512, 16, 8)]
 
 
@@ -82,8 +86,8 @@ def test_clip_reid_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
         f"image_encoder.{name}": values for name, values in reference.state_dict().items()
     }
     state["classifier.weight"] = torch.zeros(5, 128)
-    extraction: FeatureExtraction = FeatureExtraction(layers=(11,))
-    encoder: ImageEncoder = _settings(EncoderBackend.CLIP_REID, state, tmp_path, extraction).build()
+    feature_settings: FeatureSettings = FeatureSettings(layers=(11,))
+    encoder: ImageEncoder = EncoderLoader.load(_settings(EncoderBackend.CLIP_REID, state, tmp_path, feature_settings))
     images: list[Image.Image] = random_images(*CROP_SIZES)
     pixels: torch.Tensor = encoder.image_processor(images=images, return_tensors="pt")["pixel_values"]
     features: ImageFeatures[Float32Array] = encoder.encode_images(images)
@@ -93,32 +97,37 @@ def test_clip_reid_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
         expected: torch.Tensor = torch.cat([last[:, 0], projected[:, 0]], dim=1)
         normalized: torch.Tensor = reference.get_submodule("ln_post")(before_last)
     assert_close(features.global_feature, expected, 1e-5)
-    assert_close(features.local_feature, last[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
-    assert_close(features.layer(11).local_feature, normalized[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
+    # The class token before the projection can still be read.
+    assert_close(features.last.global_feature, last[:, 0], 1e-5)
+    assert_close(features.local_feature_map, last[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
+    assert_close(features.layer(11).local_feature_map, normalized[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
     assert_close(pixels, _reference_pixels(images, [0.5] * 3, [0.5] * 3), 1.01 / 255 / 0.5)
 
 
 def test_refuses_checkpoints_it_cannot_run(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="camera"):
-        _settings(EncoderBackend.CLIP_REID, {"cv_embed": torch.zeros(2, 4)}, tmp_path, FeatureExtraction()).build()
+        EncoderLoader.load(
+            _settings(EncoderBackend.CLIP_REID, {"cv_embed": torch.zeros(2, 4)}, tmp_path, FeatureSettings())
+        )
     with pytest.raises(RuntimeError):
-        _settings(EncoderBackend.OSNET_AIN, {"weight": torch.zeros(1)}, tmp_path, FeatureExtraction()).build()
+        EncoderLoader.load(_settings(EncoderBackend.OSNET_AIN, {"weight": torch.zeros(1)}, tmp_path, FeatureSettings()))
 
 
 def test_unpickles_tensors_only(tmp_path: Path) -> None:
     torch.save({"state_dict": Path("/")}, tmp_path / "checkpoint.pth")
     settings: EncoderSettings = EncoderSettings(
-        backend=EncoderBackend.OSNET_AIN, weights=str(tmp_path / "checkpoint.pth")
+        backend=EncoderBackend.OSNET_AIN, weights=WeightsSettings(name=str(tmp_path / "checkpoint.pth"))
     )
     with pytest.raises(pickle.UnpicklingError):
-        settings.build()
+        EncoderLoader.load(settings)
 
 
 def test_reads_the_format_before_pytorch_1_6_of_pinned_weights_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path: Path = tmp_path / "checkpoint.pth"
-    state: dict[str, torch.Tensor] = dict(osnet_ain().state_dict())
+    reference: torch.nn.Module = osnet_ain()
+    state: dict[str, torch.Tensor] = dict(reference.state_dict())
     pinned: ModelWeights = OSNET_AIN_WEIGHTS.get("osnet-ain-x1.0-msmt17")
 
     def resolve(*_: object, **__: object) -> DownloadedModel:
@@ -126,10 +135,15 @@ def test_reads_the_format_before_pytorch_1_6_of_pinned_weights_only(
 
     torch.save(state, path, _use_new_zipfile_serialization=False)
     with pytest.raises(pickle.UnpicklingError):
-        ReidCheckpoint.load(OSNET_AIN_WEIGHTS, str(path), None, ModelDownloader())
+        EncoderLoader.load(EncoderSettings(backend=EncoderBackend.OSNET_AIN, weights=WeightsSettings(name=str(path))))
     monkeypatch.setattr(ModelDownloader, "resolve", resolve)
-    loaded: dict[str, torch.Tensor] = ReidCheckpoint.load(OSNET_AIN_WEIGHTS, pinned.name, None, ModelDownloader()).state
-    torch.testing.assert_close(loaded, state)
-    torch.save({"weight": Path("/")}, path, _use_new_zipfile_serialization=False)
-    with pytest.raises(pickle.UnpicklingError, match="only hold tensors"):
-        ReidCheckpoint.load(OSNET_AIN_WEIGHTS, pinned.name, None, ModelDownloader())
+    settings: EncoderSettings = EncoderSettings(
+        backend=EncoderBackend.OSNET_AIN,
+        weights=WeightsSettings(name=pinned.name),
+        execution=RuntimeSettings(device=Device.CPU),
+    )
+    images: list[Image.Image] = random_images((60, 150))
+    encoder: ImageEncoder = EncoderLoader.load(settings)
+    pixels: torch.Tensor = encoder.image_processor(images=images, return_tensors="pt")["pixel_values"]
+    with torch.inference_mode():
+        assert_close(encoder.encode_images(images).global_feature, reference(pixels), 1e-5)

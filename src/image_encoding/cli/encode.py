@@ -10,12 +10,14 @@ import numpy as np
 from array_type import Float32Array
 from hugging_face_account import HubSettings
 from image_container import Extention, HighBitDepth, ImageFormat, ImageIterator
-from inference_engine import Device, Precision
+from inference_engine import Device, Precision, RuntimeSettings
 from model_downloader import ModelDownloader
 
-from ..encoder import ImageEncoder
-from ..features import FeatureKind
+from ..encoder_loader import EncoderLoader
+from ..image_encoder import ImageEncoder
+from ..loading import CheckpointLoader
 from ..presets import ENCODER_PRESETS
+from ..results import ImageFeatures
 from ..settings import EncoderSettings
 
 
@@ -25,8 +27,9 @@ class EncodeCommand:
 
     Settings come from a packaged preset (``--preset clip/openai_vit_b16``) or a YAML file in the preset format
     (``--config``); the other options override them. Each image gets ``<stem>.npz`` in the output directory, holding its
-    arrays by output name (``global_feature``, ``local_feature``, ``joint_embedding``, ``layer_<i>_global_feature``,
-    ``layer_<i>_local_feature``), without the batch axis. ``--texts`` writes ``TEXT_FILE`` with the text embeddings of
+    features by name (``global_feature``, ``local_feature_map``, ``layer_<i>_global_feature``,
+    ``layer_<i>_local_feature_map``), without the batch axis; local features are channel first on the image grid for
+    every model. ``--texts`` writes ``TEXT_FILE`` with the text embeddings of
     CLIP and SigLIP and the texts themselves. Weights are fetched with the token of ``HF_TOKEN`` or the stored login;
     ``--hub-cache-directory`` and ``--offline`` choose the cache and forbid requests. Images are read one mini-batch at
     a time, upright as their EXIF orientation says; files that cannot be used are reported on the error stream and
@@ -37,6 +40,9 @@ class EncodeCommand:
 
     TEXT_FILE: ClassVar[str] = "texts.npz"
     TEXT_ARRAY: ClassVar[str] = "text"
+    GLOBAL_ARRAY: ClassVar[str] = "global_feature"
+    LOCAL_ARRAY: ClassVar[str] = "local_feature_map"
+    EMBEDDING_ARRAY: ClassVar[str] = "embedding"
     IMAGE_EXTENSIONS: ClassVar[tuple[Extention, ...]] = (
         Extention.JPG,
         Extention.JPEG,
@@ -95,32 +101,44 @@ class EncodeCommand:
             )
             cls._validate_output_names(image_paths)
             settings: EncoderSettings = cls._settings(namespace)
-            if namespace.texts and not settings.backend_parameters.IS_JOINT_SPACE_INCLUDED:
+            checkpoint_loader: type[CheckpointLoader] = settings.backend.checkpoint_loader
+            checkpoint_loader.check(settings.weights, settings.features)
+            if namespace.texts and not checkpoint_loader.IS_JOINT_SPACE_INCLUDED:
                 raise ValueError(f"--texts needs a backend with a text model; {settings.backend} has none.")
         except (OSError, KeyError, TypeError, ValueError) as error:
             parser.error(str(error.args[0]) if error.args else repr(error))
         output_directory: Path = namespace.output_directory
         output_directory.mkdir(parents=True, exist_ok=True)
         hub_cache_directory: Path | None = namespace.hub_cache_directory
-        encoder: ImageEncoder = settings.build(
+        encoder: ImageEncoder = EncoderLoader.load(
+            settings,
             ModelDownloader(
                 hub_settings=HubSettings(
                     cache_directory=None if hub_cache_directory is None else str(hub_cache_directory),
                     is_offline=bool(namespace.offline),
                 )
-            )
+            ),
         )
         if image_paths:
-            cls._encode_images(encoder, image_paths, output_directory, output, warnings)
+            cls._encode_images(
+                encoder, image_paths, output_directory, output, warnings, is_l2_normalized=bool(namespace.l2_normalized)
+            )
         if encoder.text_encoder is not None and namespace.texts:
             embeddings: Float32Array = encoder.text_encoder.encode(
-                namespace.texts, is_l2_normalized=settings.features.is_l2_normalized
+                namespace.texts, is_l2_normalized=bool(namespace.l2_normalized)
             )
             cls._write_texts(namespace.texts, embeddings, output_directory / cls.TEXT_FILE, output)
 
-    @staticmethod
+    @classmethod
     def _encode_images(
-        encoder: ImageEncoder, image_paths: list[str], output_directory: Path, output: TextIO, warnings: TextIO
+        cls,
+        encoder: ImageEncoder,
+        image_paths: list[str],
+        output_directory: Path,
+        output: TextIO,
+        warnings: TextIO,
+        *,
+        is_l2_normalized: bool,
     ) -> None:
         images: ImageIterator = ImageIterator(
             ImageFormat.PIL,
@@ -130,13 +148,14 @@ class EncodeCommand:
             warnings=warnings,
         )
         for features in encoder.iter_encode_images(images):
+            arrays: dict[str, Float32Array] = cls._arrays(encoder.settings, features, is_l2_normalized=is_l2_normalized)
             for row in range(features.image_count):
                 path: str = images.pending_paths.popleft()
                 destination: Path = output_directory / f"{Path(path).stem}.npz"
                 np.savez(
                     destination,
                     allow_pickle=False,
-                    **{name.name: values[row] for name, values in features.to_outputs().items()},
+                    **{name: values[row] for name, values in arrays.items()},
                 )
                 output.write(f"{path}: {destination}\n")
                 output.flush()
@@ -144,12 +163,32 @@ class EncodeCommand:
             warnings.write(f"skipped {len(images.skipped)} of {len(image_paths)} image files.\n")
 
     @classmethod
+    def _arrays(
+        cls, settings: EncoderSettings, features: ImageFeatures[Float32Array], *, is_l2_normalized: bool
+    ) -> dict[str, Float32Array]:
+        """
+        Features by the names they have in the files, the same for every family of models.
+        """
+        arrays: dict[str, Float32Array] = {
+            cls.GLOBAL_ARRAY: features.l2_normalized_global_feature if is_l2_normalized else features.global_feature
+        }
+        for number, layer in features.layers.items():
+            arrays[f"layer_{number}_{cls.GLOBAL_ARRAY}"] = (
+                layer.l2_normalized_global_feature if is_l2_normalized else layer.global_feature
+            )
+        if settings.features.is_local_included:
+            arrays[cls.LOCAL_ARRAY] = features.local_feature_map
+            for number, layer in features.layers.items():
+                arrays[f"layer_{number}_{cls.LOCAL_ARRAY}"] = layer.local_feature_map
+        return arrays
+
+    @classmethod
     def _write_texts(cls, texts: list[str], embeddings: Float32Array, destination: Path, output: TextIO) -> None:
         np.savez(
             destination,
             allow_pickle=False,
             **{
-                FeatureKind.EMBEDDING.value: embeddings,
+                cls.EMBEDDING_ARRAY: embeddings,
                 cls.TEXT_ARRAY: np.asarray(texts, dtype=np.str_),
             },
         )
@@ -168,6 +207,9 @@ class EncodeCommand:
         source.add_argument("--preset", help="packaged preset as backend/name, e.g. clip/openai_vit_b16")
         source.add_argument("--config", type=Path, help="YAML file in the preset format")
         parser.add_argument("--layers", type=int, nargs="+", help="layers to return besides the last, e.g. 4 8 -2")
+        parser.add_argument(
+            "--l2-normalized", action="store_true", help="scale global features and embeddings to unit length"
+        )
         parser.add_argument("--batch-size", type=int)
         parser.add_argument("--device", type=Device, choices=list(Device))
         parser.add_argument("--precision", type=Precision, choices=list(Precision))
@@ -185,14 +227,18 @@ class EncodeCommand:
             if namespace.preset is None
             else ENCODER_PRESETS.load(namespace.preset)
         )
+        execution: RuntimeSettings = settings.execution
         return replace(
             settings,
             features=settings.features
             if namespace.layers is None
             else replace(settings.features, layers=tuple(namespace.layers)),
-            batch_size=settings.batch_size if namespace.batch_size is None else namespace.batch_size,
-            device=settings.device if namespace.device is None else namespace.device,
-            precision=settings.precision if namespace.precision is None else namespace.precision,
+            execution=replace(
+                execution,
+                batch_size=execution.batch_size if namespace.batch_size is None else namespace.batch_size,
+                device=execution.device if namespace.device is None else namespace.device,
+                precision=execution.precision if namespace.precision is None else namespace.precision,
+            ),
         )
 
     @classmethod

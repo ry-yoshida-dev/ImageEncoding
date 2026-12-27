@@ -9,18 +9,74 @@ the API.
 
 ### Changed
 
-- **Breaking:** `EncoderExporter.export` takes the `OnnxExportSettings` of
-  [InferenceEngine](https://github.com/ry-yoshida-dev/InferenceEngine) 0.3.0, the new name of `GraphExportSettings`.
-  Exports made before still load.
-- **Breaking:** an `ImageEncoder` or `TextEncoder` built by hand takes a `ModelRuntime`, the new name of `GraphRuntime`.
-- Checkpoints are read by [ModelLoader](https://github.com/ry-yoshida-dev/ModelLoader), and located and declared by
-  [ModelDownloader](https://github.com/ry-yoshida-dev/ModelDownloader) 0.4.0, instead of by code of this package.
+- **Breaking:** `EncoderSettings.build(downloader)` is `EncoderLoader.load(settings, downloader)`, and `EncoderSettings` only holds
+  values: `tensor_layout` is gone, and an option the backend would ignore is refused on loading.
+- **Breaking:** `is_resized_on_cpu` is removed: images are resized and normalized on the device of the model. On a GPU, features
+  differ slightly from those of a CPU, because resized pixels are rounded differently.
+- **Breaking:** every backend is one model series, under the family of the series, and `backend`, its parameter dataclass
+  and its presets are named after it:
 
-### Removed
+  | 0.1.0 | Now |
+  | ----- | --- |
+  | `convolutional`, `ConvolutionalParameters` | `resnet`, `ResnetParameters`; `convnext`, `ConvnextParameters` |
+  | `vision_transformer`, `VisionTransformerParameters` | `vit`, `VitParameters`; `dino`, `DinoParameters` |
+  | `convolutional/resnet_50` | `resnet/depth_50` |
+  | `convolutional/convnext_tiny_224` | `convnext/tiny_224` |
+  | `vision_transformer/vit_base_patch16_224` | `vit/base_patch16_224` |
+  | `vision_transformer/dinov2_base` | `dino/v2_base` |
+  | `backends.osnet_ain` | `backends.cnn.osnet_ain` |
+  | `backends.clip`, `backends.siglip`, `backends.clip_reid` | the same under `backends.vit` |
+  | `backends.model_io`, `backends.model` | `loading.ImageModel`, `loading.TextModel` |
+  | `encoder` | `image_encoder` |
+  | `pretrained.transformers.TransformersCheckpoint` | `ModelDownloader.locate` and `model_loader.transformers.TransformersLoader` |
+  | `pretrained.transformers.TransformersFile`, `TransformersPublisher` | the same in `model_downloader` |
+  | `pretrained.reid.ReidCheckpoint` | `ModelDownloader.resolve` and `model_loader.StateDictLoader` |
+  | `pretrained.reid.MSMT17_TERMS` | `license_kit.DatasetTerms.MSMT17` |
 
-- **Breaking:** `TransformersPublisher` and `TransformersFile` of `image_encoding.pretrained.transformers`; import them
-  from `model_downloader`.
-- **Breaking:** `image_encoding.pretrained.reid.legacy_unpickler`; `model_loader.StateDictLoader` reads such files.
+  ONNX and Triton exports of `convolutional` and `vision_transformer` must be made again.
+- **Breaking:** `exports` is `export`, with everything specific to ONNX in `export/onnx/`, and `exports.graph_role.GraphRole` is
+  gone; each manifest has the `MODEL_NAME` of its model. `EncoderExporter` is still imported from `image_encoding`; its export steps are now those of
+  InferenceEngine. The `graph` argument of `ImageEncoder` and `TextEncoder` is `model`.
+- **Breaking:** a CNN and a Vision Transformer return different types, which hold what each model yields. `ImageFeatures.last`
+  is `CnnFeatures` with `feature_map`, `ClassTokenFeatures` with `class_token` and `patch_tokens`, or `PatchTokenFeatures` for
+  SigLIP, which has no class token. `global_feature` and `local_feature` read all of them by their meaning:
+  - `local_feature` of a Vision Transformer is its patch tokens, shape (B, N, D). `local_feature_map` is the former
+    channel-first grid, shape (B, D, h, w), for every model.
+  - `local_feature` is never None: it raises a `ValueError` where the settings leave local features out.
+  - `ImageFeatures.layers` maps layer numbers to features, and `LayerFeatures` no longer has `layer`.
+  - `image-encode` writes `local_feature_map` instead of `local_feature`, in the same shape. The former
+    `joint_embedding` is `global_feature`.
+- **Breaking:** `FeatureExtractor` is part of `ImageModel`, which goes from pixels to the features it is loaded for, and is what
+  PyTorch runs and ONNX exports. `EncoderParameters.load` takes the `features` of the settings. `TensorLayout.tensor_names`
+  replaces `FeatureExtraction.outputs`.
+- **Breaking:** `global_feature` is the output of the head for every model with one: CLIP, SigLIP, OSNet and CLIP-ReID. For
+  CLIP it was the class token, which is now `last.global_feature`, as is the vector before the head of the others. The
+  `global_feature` of ConvNeXt is the plain average of its feature map, without the layer norm of the model.
+- **Breaking:** `JointSpace` and `ScoreActivation` are gone: scoring images against texts is the work of
+  OpenVocabularyClassification. `TextEncoder` has the trained `logit_scale` and `logit_bias` it needs.
+- **Breaking:** the settings of an encoder are four sections: `backend`, `weights`, `features` and `execution`.
+  `EncoderSettings.parameters`, `backend_parameters`, `weights_license` and the parameter dataclasses of the backends are gone:
+
+  | 0.1.0 | Now |
+  | ----- | --- |
+  | `weights` | `weights.name` |
+  | `weights_license` | `weights.license` |
+  | `parameters.revision`, `parameters.is_pickle_allowed` | `weights.revision`, `weights.is_pickle_allowed` |
+  | `parameters.is_layer_normalized`, `parameters.embedding_pooling: patch_mean` | `features.is_layer_normalized`, `features.is_patch_mean_embedded: true` |
+  | `ClipEmbeddingPooling`, `SiglipEmbeddingPooling` | gone; `is_patch_mean_embedded` |
+
+  An option the backend would have to ignore is a `ValueError`.
+- **Breaking:** how an encoder runs is in a section of its own, `execution`, which is the `RuntimeSettings` of
+  InferenceEngine and the same for every model: `device`, `precision`, `batch_size`, `runtime`, `onnx_runtime`,
+  `triton_url` and `triton_protocol` move there. `EncoderSettings(device=...)` is
+  `EncoderSettings(execution=RuntimeSettings(device=...))`.
+- **Breaking:** `FeatureExtraction` is `FeatureSettings`, with `layers` and `is_local_included`. The pooling of a layer follows
+  from the model, so `GlobalPooling`, `global_pooling`, `layer_global_pooling` and `generalized_mean_power` are gone, from the
+  `features` section too. So is `is_l2_normalized`: read `l2_normalized_global_feature` instead,
+  or pass `--l2-normalized` to `image-encode`. The person re-identification presets no longer return vectors of unit length.
+- **Breaking:** `FeatureOutput` and `FeatureKind` are gone: model outputs go by their names, such as
+  `layer_3_patch_tokens`. `to_outputs` and `from_outputs` are `to_model_tensors` and `from_model_tensors`.
+- **Breaking:** exported image encoders record these settings and return these arrays, so every export must be made again.
 
 ### Fixed
 
