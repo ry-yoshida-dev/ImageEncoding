@@ -1,0 +1,26 @@
+# tests
+
+## Overview
+
+Tests on tiny models with random weights, so nothing is downloaded. Those marked `pretrained` download real weights and run with `--run-pretrained`.
+
+## Components
+
+| Component | Description |
+| --------- | ----------- |
+| [conftest.py](./conftest.py) | The `--run-pretrained` option. |
+| [tiny_architecture.py](./tiny_architecture.py) | `TinyArchitecture`, the architectures tiny models are built of. |
+| [tiny_checkpoints.py](./tiny_checkpoints.py) | Tiny checkpoints and their settings. |
+| [assertions.py](./assertions.py) | Comparison of arrays and tensors. |
+| [sample_images.py](./sample_images.py) | Images of random pixels. |
+| [reid_reference.py](./reid_reference.py) | The re-identification networks of [reference/](./reference/README.md) with random weights. |
+| [reference/](./reference/README.md) | The authors' code of the re-identification networks. |
+| [test_image_models.py](./test_image_models.py) | Every architecture against its model of `transformers`: layers, tokens, embeddings, poolings. |
+| [test_reid.py](./test_reid.py) | The re-identification networks and their preprocessing against the authors' code, and reading `.pth` files. |
+| [test_features.py](./test_features.py) | Feature selection, pooling and results. |
+| [test_encoder.py](./test_encoder.py) | Batching, tensors, texts and loading of checkpoints. |
+| [test_settings.py](./test_settings.py) | Settings, presets, Hydra, and refusal of a use the licensing does not allow. |
+| [test_exports.py](./test_exports.py) | ONNX Runtime and Triton against PyTorch. |
+| [test_joint_space.py](./test_joint_space.py) | Similarities, logits and scores. |
+| [test_cli.py](./test_cli.py) | The `image-encode` command. |
+| [test_pretrained.py](./test_pretrained.py) | Real weights. |

@@ -1,0 +1,73 @@
+import io
+from pathlib import Path
+
+import numpy as np
+import pytest
+from sample_images import random_images
+from tiny_architecture import TinyArchitecture
+from tiny_checkpoints import save_checkpoint
+
+from image_encoding.cli import EncodeCommand
+
+
+def _config(tmp_path: Path) -> Path:
+    path: Path = tmp_path / "encoder.yaml"
+    checkpoint: Path = save_checkpoint(TinyArchitecture.CLIP, tmp_path / "checkpoint")
+    path.write_text(f"encoder:\n  backend: clip\n  weights: {checkpoint}\n  device: cpu\n", encoding="utf-8")
+    return path
+
+
+def test_writes_one_file_per_image_and_texts(tmp_path: Path) -> None:
+    images: Path = tmp_path / "images"
+    images.mkdir()
+    for name, image in zip(("first", "second"), random_images((40, 30), (20, 50)), strict=True):
+        image.save(images / f"{name}.png")
+    (images / "broken.png").write_bytes(b"not an image")
+    output: Path = tmp_path / "features"
+    arguments: list[str] = [
+        str(images),
+        "--config",
+        str(_config(tmp_path)),
+        "--layers",
+        "1",
+        "--output-directory",
+        str(output),
+    ]
+    warnings: io.StringIO = io.StringIO()
+    EncodeCommand.run([*arguments, "--texts", "a photo of a cat", "dog"], io.StringIO(), warnings)
+    assert "skipped 1 of 3" in warnings.getvalue()
+    assert sorted(path.name for path in output.iterdir()) == ["first.npz", "second.npz", "texts.npz"]
+    with np.load(output / "first.npz") as arrays:
+        assert set(arrays.files) == {
+            "global_feature",
+            "local_feature",
+            "joint_embedding",
+            "layer_1_global_feature",
+            "layer_1_local_feature",
+        }
+        assert arrays["global_feature"].shape == (16,)
+        assert arrays["local_feature"].shape == (16, 4, 4)
+    with np.load(output / "texts.npz") as arrays:
+        assert arrays["joint_embedding"].shape == (2, 8)
+        assert list(arrays["text"]) == ["a photo of a cat", "dog"]
+
+
+def test_lists_presets() -> None:
+    output: io.StringIO = io.StringIO()
+    EncodeCommand.run(["--list-presets"], output, io.StringIO())
+    assert "vision_transformer/dinov2_base" in output.getvalue().splitlines()
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        [],
+        ["--texts", "cat"],
+        ["--preset", "vision_transformer/dinov2_base", "--texts", "cat"],
+        ["--preset", "clip/unknown", "--texts", "cat"],
+        ["missing.png", "--preset", "clip/openai_vit_b16"],
+    ],
+)
+def test_refuses_invalid_arguments(arguments: list[str], tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        EncodeCommand.run([*arguments, "--output-directory", str(tmp_path)], io.StringIO(), io.StringIO())

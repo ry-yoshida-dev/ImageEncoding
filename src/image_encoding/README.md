@@ -1,0 +1,22 @@
+# image_encoding
+
+## Overview
+
+`EncoderSettings` builds an `ImageEncoder`: the backend loads the models of a checkpoint, `features` turns their layers into global and local features, and a runtime of `inference_engine` runs the result. CLIP and SigLIP also get a `TextEncoder`.
+
+## Components
+
+| Component | Description |
+| --------- | ----------- |
+| [settings.py](./settings.py) | `EncoderSettings`, everything an encoder is built from. |
+| [presets.py](./presets.py) | `ENCODER_PRESETS`, the packaged presets by name. |
+| [encoder.py](./encoder.py) | `ImageEncoder`, images to features in mini-batches, as NumPy arrays or tensors on the device. |
+| [text_encoder.py](./text_encoder.py) | `TextEncoder`, texts to embeddings in the joint space of CLIP and SigLIP. |
+| [joint_space.py](./joint_space.py) | `JointSpace`, how image and text embeddings compare: logit scale, bias, scores. |
+| [score_activation.py](./score_activation.py) | `ScoreActivation`, whether logits become scores by softmax or sigmoid. |
+| [backends/](./backends/README.md) | The model implementations, one folder each. |
+| [pretrained/](./pretrained/README.md) | Finding, checking and opening published weights. |
+| [features/](./features/README.md) | Which features are taken from a model, and the result holding them. |
+| [exports/](./exports/README.md) | Exports to ONNX Runtime and Triton. |
+| [config/](./config/README.md) | YAML presets. |
+| [cli/](./cli/README.md) | The `image-encode` command. |

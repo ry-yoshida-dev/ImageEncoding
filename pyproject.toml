@@ -1,0 +1,124 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "image-encoding"
+version = "0.0.1"
+authors = [
+    { name = "Ryuto Yoshida" },
+]
+description = "Turns images into global and local features, from the last or any intermediate layer, with CNN, ViT, DINOv2, CLIP, SigLIP, and person re-identification models, and texts into the joint space of CLIP and SigLIP."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=2.2",
+    "omegaconf>=2.3",
+    "pillow>=10.1",
+    "torch>=2.5",
+    # The fast image processors of transformers 5 run on torchvision.
+    "torchvision>=0.20",
+    "transformers>=5.9,<6",
+    # Tokenizers of SigLIP checkpoints are SentencePiece models.
+    "sentencepiece>=0.2",
+    "protobuf>=5.0",
+    "array-type>=0.1.0",
+    "dataclass-initializer>=0.2.0",
+    "dictconfig-handler>=0.3.0",
+    "file-downloader>=0.2.0",
+    "hugging-face-account>=0.2.1",
+    "image-container>=0.4.0",
+    "inference-engine>=0.2.0",
+    "license-kit>=0.3.0",
+    "model-downloader>=0.2.0",
+]
+
+[project.scripts]
+image-encode = "image_encoding.cli:EncodeCommand.main"
+
+[project.urls]
+Homepage = "https://github.com/ry-yoshida-dev/ImageEncoding"
+"Bug Tracker" = "https://github.com/ry-yoshida-dev/ImageEncoding/issues"
+
+[project.optional-dependencies]
+onnx = ["inference-engine[onnx]>=0.2.0"]
+triton = ["inference-engine[triton]>=0.2.0"]
+dev = [
+    "image-encoding[onnx,triton]",
+    "hydra-core>=1.3",
+    "pytest>=8.0",
+    "mypy>=1.13",
+    "basedpyright>=1.20",
+    "ruff>=0.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+image_encoding = ["py.typed", "config/*/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+markers = ["pretrained: downloads real model weights from the Hugging Face Hub; run with --run-pretrained"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+files = ["src", "tests"]
+exclude = ["tests/reference/"]
+untyped_calls_exclude = ["transformers"]
+
+[[tool.mypy.overrides]]
+module = ["torchvision.*"]
+ignore_missing_imports = true
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = ["tests/reference"]
+typeCheckingMode = "strict"
+reportUnknownMemberType = false
+reportMissingTypeStubs = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["tests/reference"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "D", "ANN", "ISC001", "ISC002", "PGH003"]
+# Only public classes, methods and functions need docstrings, and multi-line ones are the local style.
+ignore = ["D100", "D104", "D105", "D107", "D200", "D205"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D100", "D101", "D102", "D103", "D104"]
+
+[tool.uv]
+exclude-newer = "7 days"
+exclude-newer-package = {array-type = false, array-utility = false, dataclass-initializer = false, dictconfig-handler = false, file-downloader = false, hugging-face-account = false, image-container = false, inference-engine = false, license-kit = false, model-downloader = false}
+
+[[tool.uv.index]]
+name = "ry-yoshida-dev"
+url = "https://ry-yoshida-dev.github.io/python-index/simple/"
+
+[tool.uv.sources]
+array-type = {index = "ry-yoshida-dev"}
+dataclass-initializer = {index = "ry-yoshida-dev"}
+dictconfig-handler = {index = "ry-yoshida-dev"}
+file-downloader = {index = "ry-yoshida-dev"}
+hugging-face-account = {index = "ry-yoshida-dev"}
+image-container = {index = "ry-yoshida-dev"}
+license-kit = {index = "ry-yoshida-dev"}
+model-downloader = {index = "ry-yoshida-dev"}
+inference-engine = {index = "ry-yoshida-dev"}
