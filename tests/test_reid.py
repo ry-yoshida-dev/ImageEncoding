@@ -56,7 +56,8 @@ def test_osnet_ain_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
     features: ImageFeatures[Float32Array] = encoder.encode_images(images)
     with torch.inference_mode():
         assert_close(features.global_feature, reference(pixels), 1e-5)
-        assert_close(features.local_feature, reference(pixels, return_featuremaps=True), 1e-5)
+        # Feature maps reach about 10, where float32 rounding differs by some 1e-5 between batch sizes and CPUs.
+        assert_close(features.local_feature, reference(pixels, return_featuremaps=True), 1e-4)
     assert features.global_feature.shape == (3, 512)
     expected: torch.Tensor = _reference_pixels(images, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
     # torchvision resizes with its own fixed-point rounding, at most one level of 255 from Pillow.
