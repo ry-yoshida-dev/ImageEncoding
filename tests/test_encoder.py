@@ -1,3 +1,4 @@
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -5,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float32Array
-from inference_engine import Device, RuntimeSettings
+from inference_engine import Device, RuntimeSettings, TorchModelRuntime
 from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
@@ -36,6 +37,31 @@ def test_batches_do_not_change_features(architecture: TinyArchitecture, tmp_path
         for output, values in together.to_model_tensors().items():
             np.testing.assert_allclose(values[row], alone[output][0], atol=1e-5)
     assert [features.image_count for features in encoder.iter_encode_images(iter(images))] == [2, 2, 1]
+
+
+@pytest.mark.parametrize(("batch_size", "expected_sizes"), [(None, [2, 2, 1]), (1, [1] * 5), (4, [4, 1])])
+def test_tensors_are_encoded_in_the_batches_asked_for(
+    batch_size: int | None, expected_sizes: list[int], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    sizes: list[int] = []
+    run_tensors: Callable[[TorchModelRuntime, Mapping[str, torch.Tensor]], dict[str, torch.Tensor]] = (
+        TorchModelRuntime.run_tensors
+    )
+
+    def record(runtime: TorchModelRuntime, inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        sizes.append(len(inputs["pixel_values"]))
+        return run_tensors(runtime, inputs)
+
+    monkeypatch.setattr(TorchModelRuntime, "run_tensors", record)
+    assert encoder.encode_tensors(random_images(*[(8, 8)] * 5), batch_size=batch_size).image_count == 5
+    assert sizes == expected_sizes
+
+
+def test_a_batch_size_below_one_is_refused(tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    with pytest.raises(ValueError, match="batch_size must be positive. got 0"):
+        encoder.encode_tensors(random_images((8, 8)), batch_size=0)
 
 
 def test_tensors_and_images_give_the_same_features(tmp_path: Path) -> None:

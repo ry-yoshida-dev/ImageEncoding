@@ -183,7 +183,7 @@ class ImageEncoder:
             yield self._encode(chunk).to_numpy()
 
     def encode_tensors(
-        self, images: torch.Tensor | Sequence[torch.Tensor] | Sequence[ImageInput]
+        self, images: torch.Tensor | Sequence[torch.Tensor] | Sequence[ImageInput], *, batch_size: int | None = None
     ) -> ImageFeatures[torch.Tensor]:
         """
         Encode images in mini-batches, keeping the features on the device of the model.
@@ -196,6 +196,8 @@ class ImageEncoder:
         images : torch.Tensor | Sequence[torch.Tensor] | Sequence[ImageInput]
             RGB ``uint8`` tensors of shape (3, H, W), or a batch of shape (B, 3, H, W); or PIL images and
             ``image_container`` containers, as ``encode_images`` takes.
+        batch_size : int | None
+            Most images per forward pass; None for ``settings.execution.batch_size``.
 
         Returns
         -------
@@ -207,15 +209,19 @@ class ImageEncoder:
         TypeError
             If tensors and other images are mixed.
         ValueError
-            If ``images`` is empty, a tensor is not ``uint8`` of shape (3, H, W), or an image has more than 8 bits per
-            channel.
+            If ``images`` is empty, ``batch_size`` is not positive, a tensor is not ``uint8`` of shape (3, H, W), or an
+            image has more than 8 bits per channel.
         """
         if len(images) == 0:
             raise ValueError("images must contain at least one image.")
-        return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images)])
+        if batch_size is not None and batch_size <= 0:
+            raise ValueError(f"batch_size must be positive. got {batch_size}")
+        return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images, batch_size)])
 
-    def _batches(self, images: Iterable[torch.Tensor | ImageInput]) -> Iterator[list[Image.Image] | list[torch.Tensor]]:
-        for chunk in batched(images, self.settings.execution.batch_size):
+    def _batches(
+        self, images: Iterable[torch.Tensor | ImageInput], batch_size: int | None = None
+    ) -> Iterator[list[Image.Image] | list[torch.Tensor]]:
+        for chunk in batched(images, self.settings.execution.batch_size if batch_size is None else batch_size):
             tensors: list[torch.Tensor] = [image for image in chunk if isinstance(image, torch.Tensor)]
             if not tensors:
                 yield [

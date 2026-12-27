@@ -7,6 +7,11 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- `ImageEncoder.encode_tensors(images, batch_size=...)`: the most images per forward pass, instead of
+  `execution.batch_size`, as `TextEncoder` takes.
+
 ### Changed
 
 - **Breaking:** `EncoderSettings.build(downloader)` is `EncoderLoader.load(settings, downloader)`, and `EncoderSettings` only holds
