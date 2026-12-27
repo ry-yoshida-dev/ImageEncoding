@@ -11,8 +11,8 @@ from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
 
 from .backends import LoadedModels
-from .backends.model_io import ImageModelInput
 from .features import FeatureExtractor, FeatureOutput, ImageFeatures
+from .model_interfaces.image import ImageModelInput
 from .settings import EncoderSettings
 from .text_encoder import TextEncoder
 

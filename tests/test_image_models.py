@@ -36,7 +36,6 @@ from transformers import (
 from transformers.modeling_outputs import BaseModelOutputWithPooling, BaseModelOutputWithPoolingAndNoAttention
 
 from image_encoding import (
-    EncoderBackend,
     EncoderSettings,
     FeatureExtraction,
     GlobalPooling,
@@ -45,8 +44,10 @@ from image_encoding import (
 )
 
 IMAGE_SIZES: tuple[tuple[int, int], ...] = ((40, 30), (64, 20), (33, 90))
-CNNS: tuple[TinyArchitecture, ...] = tuple(
-    architecture for architecture in TinyArchitecture if architecture.backend is EncoderBackend.CONVOLUTIONAL
+CNNS: tuple[TinyArchitecture, ...] = (
+    TinyArchitecture.RESNET,
+    TinyArchitecture.CONVNEXT,
+    TinyArchitecture.CONVNEXT_V2,
 )
 SHARED_GRID_TRANSFORMERS: tuple[TinyArchitecture, ...] = tuple(
     architecture for architecture in TinyArchitecture if architecture not in CNNS and architecture.is_grid_shared

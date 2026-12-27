@@ -1,10 +1,9 @@
 from collections.abc import Mapping
-from typing import ClassVar
 
 import torch
 
-from ..backends.model import ImageModel
-from ..backends.model_io import ImageModelInput, ImageModelOutput, LayerOutput
+from ..backends.vision_transformer import TokenLayerOutput, TokenModelOutput
+from ..model_interfaces.image import ImageModel, ImageModelInput, ImageModelOutput, LayerOutput
 from .extraction import FeatureExtraction
 from .global_pooling import GlobalPooling
 from .kind import FeatureKind
@@ -18,8 +17,6 @@ class FeatureExtractor(torch.nn.Module):
     This is the module PyTorch runs and the one exported to ONNX, so every runtime returns the same features. The
     choice of layers, pooling, and L2 normalization happen inside the graph; outputs are float32.
     """
-
-    GENERALIZED_MEAN_MINIMUM: ClassVar[float] = 1e-6
 
     def __init__(
         self, image_model: ImageModel, extraction: FeatureExtraction, outputs: tuple[FeatureOutput, ...]
@@ -122,9 +119,9 @@ class FeatureExtractor(torch.nn.Module):
         layer: LayerOutput = result.last if output.layer is None else layers[output.layer]
         match output.kind:
             case FeatureKind.LOCAL_FEATURE:
-                return layer.grid.float()
+                return layer.local_feature()
             case FeatureKind.EMBEDDING:
-                if result.embedding is None:
+                if not isinstance(result, TokenModelOutput) or result.embedding is None:
                     raise ValueError("the image model has no joint image-text space.")
                 return self._scaled(result.embedding.float())
             case FeatureKind.GLOBAL_FEATURE:
@@ -139,27 +136,15 @@ class FeatureExtractor(torch.nn.Module):
                     raise ValueError("only the last layer has the head of the model.")
                 return head.float()
             case GlobalPooling.CLASS_TOKEN:
-                if layer.class_token is None:
+                if not isinstance(layer, TokenLayerOutput) or layer.class_token is None:
                     raise ValueError("the image model has no class token.")
                 return layer.class_token.float()
             case GlobalPooling.MEAN:
-                return self._mean(layer.grid.float(), layer.mask)
+                return layer.mean()
             case GlobalPooling.MAX:
-                grid: torch.Tensor = layer.grid.float()
-                if layer.mask is not None:
-                    grid = grid.masked_fill(~layer.mask.unsqueeze(1), -torch.inf)
-                return grid.amax(dim=(2, 3))
+                return layer.maximum()
             case GlobalPooling.GENERALIZED_MEAN:
-                power: float = self._extraction.generalized_mean_power
-                powered: torch.Tensor = layer.grid.float().clamp(min=self.GENERALIZED_MEAN_MINIMUM).pow(power)
-                return self._mean(powered, layer.mask).pow(1.0 / power)
-
-    @staticmethod
-    def _mean(grid: torch.Tensor, mask: torch.Tensor | None) -> torch.Tensor:
-        if mask is None:
-            return grid.mean(dim=(2, 3))
-        weights: torch.Tensor = mask.unsqueeze(1).to(grid.dtype)
-        return (grid * weights).sum(dim=(2, 3)) / weights.sum(dim=(2, 3))
+                return layer.generalized_mean(self._extraction.generalized_mean_power)
 
     def _scaled(self, features: torch.Tensor) -> torch.Tensor:
         return torch.nn.functional.normalize(features, dim=-1) if self._extraction.is_l2_normalized else features

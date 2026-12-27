@@ -6,10 +6,9 @@ from array_type import Float32Array
 from inference_engine import GraphRuntime, TorchGraphRuntime, TorchRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
-from .backends import TextModel
-from .backends.model_io import TextModelInput
 from .features import FeatureKind
 from .joint_space import JointSpace
+from .model_interfaces.text import TextModel, TextModelInput
 
 
 class TextEncoder:

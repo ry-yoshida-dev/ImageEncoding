@@ -14,8 +14,8 @@
 | [text_encoder.py](./text_encoder.py) | `TextEncoder`, texts to embeddings in the joint space of CLIP and SigLIP. |
 | [joint_space.py](./joint_space.py) | `JointSpace`, how image and text embeddings compare: logit scale, bias, scores. |
 | [score_activation.py](./score_activation.py) | `ScoreActivation`, whether logits become scores by softmax or sigmoid. |
-| [backends/](./backends/README.md) | The model implementations, one folder each. |
-| [pretrained/](./pretrained/README.md) | Finding, checking and opening published weights. |
+| [backends/](./backends/README.md) | The model implementations, CNNs and Vision Transformers. |
+| [model_interfaces/](./model_interfaces/README.md) | The base classes of image and text models, and what they take and return. |
 | [features/](./features/README.md) | Which features are taken from a model, and the result holding them. |
 | [exports/](./exports/README.md) | Exports to ONNX Runtime and Triton. |
 | [config/](./config/README.md) | YAML presets. |

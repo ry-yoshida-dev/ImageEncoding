@@ -7,20 +7,20 @@ import torch
 from array_type import Float32Array
 from inference_engine import Device
 from model_downloader import HubSnapshot, ModelDownloader
+from model_loader import StateDictLoader
 from PIL import Image
 from reid_reference import osnet_ain
 from sample_images import random_images
 from transformers import AutoImageProcessor, BaseImageProcessor, Dinov2Model
 
 from image_encoding import ENCODER_PRESETS, EncoderSettings, ImageEncoder, ImageFeatures
-from image_encoding.backends.osnet_ain.weights import OSNET_AIN_WEIGHTS
-from image_encoding.pretrained.reid import ReidCheckpoint
+from image_encoding.backends.cnn.osnet_ain.weights import OSNET_AIN_WEIGHTS
 
 pytestmark = pytest.mark.pretrained
 
 
 def test_dinov2_head_is_the_pooler_output() -> None:
-    settings: EncoderSettings = replace(ENCODER_PRESETS.load("vision_transformer/dinov2_small"), device=Device.CPU)
+    settings: EncoderSettings = replace(ENCODER_PRESETS.load("dino/v2_small"), device=Device.CPU)
     images: list[Image.Image] = random_images((320, 240))
     snapshot: HubSnapshot | None = settings.backend_parameters.WEIGHTS.get(settings.weights).snapshot
     assert snapshot is not None
@@ -58,9 +58,9 @@ def test_osnet_ain_weights_fit_the_reference() -> None:
     encoder: ImageEncoder = settings.build()
     images: list[Image.Image] = random_images((60, 150), (128, 256))
     reference: torch.nn.Module = osnet_ain()
-    state: dict[str, torch.Tensor] = ReidCheckpoint.load(
-        OSNET_AIN_WEIGHTS, settings.weights, None, ModelDownloader()
-    ).state
+    state: dict[str, torch.Tensor] = StateDictLoader(is_legacy_format_allowed=True).load(
+        ModelDownloader().resolve(OSNET_AIN_WEIGHTS, settings.weights).path
+    )
     # The published classifier tells the identities of MSMT17 apart, the reference a few; neither is evaluated.
     reference.load_state_dict(
         {

@@ -26,15 +26,14 @@ class TinyArchitecture(StrEnum):
         Backend running the architecture.
         """
         match self:
-            case TinyArchitecture.RESNET | TinyArchitecture.CONVNEXT | TinyArchitecture.CONVNEXT_V2:
-                return EncoderBackend.CONVOLUTIONAL
-            case (
-                TinyArchitecture.VIT
-                | TinyArchitecture.DINOV2
-                | TinyArchitecture.DINOV2_WITH_REGISTERS
-                | TinyArchitecture.DINOV3
-            ):
-                return EncoderBackend.VISION_TRANSFORMER
+            case TinyArchitecture.RESNET:
+                return EncoderBackend.RESNET
+            case TinyArchitecture.CONVNEXT | TinyArchitecture.CONVNEXT_V2:
+                return EncoderBackend.CONVNEXT
+            case TinyArchitecture.VIT:
+                return EncoderBackend.VIT
+            case TinyArchitecture.DINOV2 | TinyArchitecture.DINOV2_WITH_REGISTERS | TinyArchitecture.DINOV3:
+                return EncoderBackend.DINO
             case TinyArchitecture.CLIP | TinyArchitecture.METACLIP_2:
                 return EncoderBackend.CLIP
             case TinyArchitecture.SIGLIP | TinyArchitecture.SIGLIP_2_NAFLEX:

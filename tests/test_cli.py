@@ -55,7 +55,7 @@ def test_writes_one_file_per_image_and_texts(tmp_path: Path) -> None:
 def test_lists_presets() -> None:
     output: io.StringIO = io.StringIO()
     EncodeCommand.run(["--list-presets"], output, io.StringIO())
-    assert "vision_transformer/dinov2_base" in output.getvalue().splitlines()
+    assert "dino/v2_base" in output.getvalue().splitlines()
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ def test_lists_presets() -> None:
     [
         [],
         ["--texts", "cat"],
-        ["--preset", "vision_transformer/dinov2_base", "--texts", "cat"],
+        ["--preset", "dino/v2_base", "--texts", "cat"],
         ["--preset", "clip/unknown", "--texts", "cat"],
         ["missing.png", "--preset", "clip/openai_vit_b16"],
     ],

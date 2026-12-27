@@ -80,9 +80,7 @@ PRODUCT: IntendedUse = IntendedUse(
 )
 
 
-@pytest.mark.parametrize(
-    "name", ["osnet_ain/x1_0_msmt17", "clip_reid/vit_b16_msmt17", "vision_transformer/dinov2_small"]
-)
+@pytest.mark.parametrize("name", ["osnet_ain/x1_0_msmt17", "clip_reid/vit_b16_msmt17", "dino/v2_small"])
 def test_commercial_use_the_terms_do_not_allow_is_refused_before_download(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

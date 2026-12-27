@@ -10,8 +10,10 @@ To run other weights, replace `weights` and state their license in `weights_lice
 
 | Component | Weights |
 | --------- | ------- |
-| [convolutional/](./convolutional) | `resnet-{18,50,101}`, `convnext-{tiny,base}-224`, `convnextv2-base-22k-224` |
-| [vision_transformer/](./vision_transformer) | `vit-base-patch16-224`, `vit-{base,large}-patch16-224-in21k`, `dinov2-{small,base,large,giant}`, `dinov2-with-registers-{small,base,large,giant}` |
+| [resnet/](./resnet) | `resnet-{18,50,101}` |
+| [convnext/](./convnext) | `convnext-{tiny,base}-224`, `convnextv2-base-22k-224` |
+| [vit/](./vit) | `vit-base-patch16-224`, `vit-{base,large}-patch16-224-in21k` |
+| [dino/](./dino) | `dinov2-{small,base,large,giant}`, `dinov2-with-registers-{small,base,large,giant}` |
 | [clip/](./clip) | `clip-vit-base-patch{16,32}`, `clip-vit-large-patch14`, `clip-vit-large-patch14-336` |
 | [siglip/](./siglip) | `siglip-base-patch16-224`, `siglip-so400m-patch14-384`, `siglip2-base-patch16-224`, `siglip2-so400m-patch14-384` |
 | [osnet_ain/](./osnet_ain) | `osnet-ain-x1.0-msmt17` |

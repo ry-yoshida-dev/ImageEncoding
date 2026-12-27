@@ -4,12 +4,16 @@ SigLIP and person re-identification models, and texts into the joint space of CL
 """
 
 from .backends import EncoderBackend, EncoderParameters
-from .backends.clip import ClipEmbeddingPooling, ClipParameters
-from .backends.clip_reid import ClipReidParameters
-from .backends.convolutional import ConvolutionalParameters
-from .backends.osnet_ain import OsnetAinParameters
-from .backends.siglip import SiglipEmbeddingPooling, SiglipParameters
-from .backends.vision_transformer import VisionTransformerParameters
+from .backends.cnn import ConvnextParameters, OsnetAinParameters, ResnetParameters
+from .backends.vision_transformer import (
+    ClipEmbeddingPooling,
+    ClipParameters,
+    ClipReidParameters,
+    DinoParameters,
+    SiglipEmbeddingPooling,
+    SiglipParameters,
+    VitParameters,
+)
 from .encoder import ImageEncoder
 from .exports import EncoderExporter
 from .features import FeatureExtraction, FeatureKind, FeatureOutput, GlobalPooling, ImageFeatures, LayerFeatures
@@ -24,7 +28,8 @@ __all__ = [
     "ClipEmbeddingPooling",
     "ClipParameters",
     "ClipReidParameters",
-    "ConvolutionalParameters",
+    "ConvnextParameters",
+    "DinoParameters",
     "EncoderExporter",
     "EncoderBackend",
     "EncoderParameters",
@@ -38,9 +43,10 @@ __all__ = [
     "JointSpace",
     "LayerFeatures",
     "OsnetAinParameters",
+    "ResnetParameters",
     "ScoreActivation",
     "SiglipEmbeddingPooling",
     "SiglipParameters",
     "TextEncoder",
-    "VisionTransformerParameters",
+    "VitParameters",
 ]

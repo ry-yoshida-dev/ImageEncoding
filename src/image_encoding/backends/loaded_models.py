@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from license_kit import UseAssessment
 from transformers import BaseImageProcessor
 
-from .model import ImageModel
-from .text_model import TextModel
+from ..model_interfaces.image import ImageModel
+from ..model_interfaces.text import TextModel
 
 
 @dataclass(frozen=True, eq=False)

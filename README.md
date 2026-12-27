@@ -8,8 +8,10 @@ CNNs and Vision Transformers yield their layers differently: a CNN layer is a fe
 
 | `backend` | Models | Global feature of the last layer (`head`) | Local features | Text |
 | --------- | ------ | ----------------------------------------- | -------------- | ---- |
-| `convolutional` | ResNet, ConvNeXt, ConvNeXt V2 | Average of the last feature map, as the model pools it | Feature map | |
-| `vision_transformer` | ViT, DINOv2, DINOv3 | Class token | Patch tokens | |
+| `resnet` | ResNet | Average of the last feature map, as the model pools it | Feature map | |
+| `convnext` | ConvNeXt, ConvNeXt V2 | Average of the last feature map, as the model pools it | Feature map | |
+| `vit` | ViT | Class token | Patch tokens | |
+| `dino` | DINOv2, DINOv3 | Class token | Patch tokens | |
 | `clip` | CLIP, OpenCLIP, MetaCLIP, DFN, MetaCLIP 2 | Class token | Patch tokens | Joint space, softmax |
 | `siglip` | SigLIP, SigLIP 2, SigLIP 2 NaFlex | Attention pooling | Patch tokens; none for NaFlex | Joint space, sigmoid |
 | `osnet_ain` | OSNet-AIN | Person re-identification vector, 512 values | Feature map | |
@@ -35,7 +37,7 @@ from dataclasses import replace
 
 from image_encoding import ENCODER_PRESETS, FeatureExtraction, GlobalPooling
 
-settings = ENCODER_PRESETS.load("vision_transformer/dinov2_base")
+settings = ENCODER_PRESETS.load("dino/v2_base")
 settings = replace(settings, features=FeatureExtraction(layers=(4, 8), layer_global_pooling=GlobalPooling.CLASS_TOKEN))
 features = settings.build().encode_images(images)
 features.global_feature  # (B, 768)

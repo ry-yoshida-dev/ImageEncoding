@@ -20,8 +20,7 @@ from image_encoding import (
     ImageFeatures,
     LayerFeatures,
 )
-from image_encoding.backends.osnet_ain.weights import OSNET_AIN_WEIGHTS
-from image_encoding.pretrained.reid import ReidCheckpoint
+from image_encoding.backends.cnn.osnet_ain.weights import OSNET_AIN_WEIGHTS
 
 CROP_SIZES: tuple[tuple[int, int], ...] = ((60, 150), (128, 256), (31, 47))
 
@@ -118,7 +117,8 @@ def test_reads_the_format_before_pytorch_1_6_of_pinned_weights_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path: Path = tmp_path / "checkpoint.pth"
-    state: dict[str, torch.Tensor] = dict(osnet_ain().state_dict())
+    reference: torch.nn.Module = osnet_ain()
+    state: dict[str, torch.Tensor] = dict(reference.state_dict())
     pinned: ModelWeights = OSNET_AIN_WEIGHTS.get("osnet-ain-x1.0-msmt17")
 
     def resolve(*_: object, **__: object) -> DownloadedModel:
@@ -126,10 +126,13 @@ def test_reads_the_format_before_pytorch_1_6_of_pinned_weights_only(
 
     torch.save(state, path, _use_new_zipfile_serialization=False)
     with pytest.raises(pickle.UnpicklingError):
-        ReidCheckpoint.load(OSNET_AIN_WEIGHTS, str(path), None, ModelDownloader())
+        EncoderSettings(backend=EncoderBackend.OSNET_AIN, weights=str(path)).build()
     monkeypatch.setattr(ModelDownloader, "resolve", resolve)
-    loaded: dict[str, torch.Tensor] = ReidCheckpoint.load(OSNET_AIN_WEIGHTS, pinned.name, None, ModelDownloader()).state
-    torch.testing.assert_close(loaded, state)
-    torch.save({"weight": Path("/")}, path, _use_new_zipfile_serialization=False)
-    with pytest.raises(pickle.UnpicklingError, match="only hold tensors"):
-        ReidCheckpoint.load(OSNET_AIN_WEIGHTS, pinned.name, None, ModelDownloader())
+    settings: EncoderSettings = EncoderSettings(
+        backend=EncoderBackend.OSNET_AIN, weights=pinned.name, device=Device.CPU
+    )
+    images: list[Image.Image] = random_images((60, 150))
+    encoder: ImageEncoder = settings.build()
+    pixels: torch.Tensor = encoder.image_processor(images=images, return_tensors="pt")["pixel_values"]
+    with torch.inference_mode():
+        assert_close(encoder.encode_images(images).global_feature, reference(pixels), 1e-5)

@@ -8,8 +8,9 @@ from model_downloader import ModelDownloader
 from PIL import Image
 from transformers import BatchFeature
 
-from ..backends import LoadedModels, TextModel
+from ..backends import LoadedModels
 from ..features import FeatureExtractor, FeatureKind
+from ..model_interfaces.text import TextModel
 from ..settings import EncoderSettings
 from .graph_role import GraphRole
 from .manifest import ImageEncoderManifest

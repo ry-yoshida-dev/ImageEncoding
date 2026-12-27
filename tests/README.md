@@ -17,6 +17,7 @@ Tests on tiny models with random weights, so nothing is downloaded. Those marked
 | [reference/](./reference/README.md) | The authors' code of the re-identification networks. |
 | [test_image_models.py](./test_image_models.py) | Every architecture against its model of `transformers`: layers, tokens, embeddings, poolings. |
 | [test_reid.py](./test_reid.py) | The re-identification networks and their preprocessing against the authors' code, and reading `.pth` files. |
+| [test_layer_outputs.py](./test_layer_outputs.py) | Local features and pooling of a layer, as a feature map and as tokens. |
 | [test_features.py](./test_features.py) | Feature selection, pooling and results. |
 | [test_encoder.py](./test_encoder.py) | Batching, tensors, texts and loading of checkpoints. |
 | [test_settings.py](./test_settings.py) | Settings, presets, Hydra, and refusal of a use the licensing does not allow. |

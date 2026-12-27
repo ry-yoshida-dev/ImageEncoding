@@ -2,10 +2,10 @@ from pathlib import Path
 
 from license_kit import UseAssessment
 from model_downloader import ModelDownloader
+from model_loader.transformers import TransformersLoader
 
 from ..backends import EncoderParameters
 from ..encoder import ImageEncoder
-from ..pretrained.transformers import TransformersCheckpoint
 from ..settings import EncoderSettings
 from ..text_encoder import TextEncoder
 from .manifest import ImageEncoderManifest
@@ -50,14 +50,12 @@ class EncoderExportLoader:
         )
         cls._check(settings, manifest, directory)
         # The image processor and the tokenizer were saved as in a checkpoint folder, without its models.
-        processors: TransformersCheckpoint = TransformersCheckpoint(
-            model_downloader.hub_settings.pretrained_keywords(str(directory)),
-            is_pickle_allowed=False,
-            use_assessment=use_assessment,
+        processors: TransformersLoader = TransformersLoader(
+            model_downloader.hub_settings.pretrained_keywords(str(directory))
         )
         return ImageEncoder(
             settings,
-            processors.image_processor(),
+            processors.load_image_processor(),
             settings.open_graph(directory, manifest.image_encoder),
             cls._text_encoder(settings, directory, processors),
             use_assessment,
@@ -80,14 +78,12 @@ class EncoderExportLoader:
                 )
 
     @staticmethod
-    def _text_encoder(
-        settings: EncoderSettings, directory: Path, processors: TransformersCheckpoint
-    ) -> TextEncoder | None:
+    def _text_encoder(settings: EncoderSettings, directory: Path, processors: TransformersLoader) -> TextEncoder | None:
         if not settings.backend_parameters.IS_JOINT_SPACE_INCLUDED:
             return None
         manifest: TextEncoderManifest = TextEncoderManifest.read(directory)
         return TextEncoder(
-            processors.tokenizer(),
+            processors.load_tokenizer(),
             settings.open_graph(directory, manifest.text_encoder),
             manifest.joint_space,
             token_limit=manifest.token_limit,
