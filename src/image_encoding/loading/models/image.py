@@ -113,4 +113,7 @@ class ImageModel(torch.nn.Module, ABC):
         """
         Leave out the local features of a layer, unless the settings ask for them.
         """
-        return layer if self._layout.settings.is_local_included else GlobalOnlyFeatures(layer.global_feature)
+        if self._layout.settings.is_local_included:
+            return layer
+        # A class token is a view of all tokens of the batch, which would stay in memory as long as the result.
+        return GlobalOnlyFeatures(layer.global_feature.clone())
