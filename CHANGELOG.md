@@ -7,8 +7,18 @@ the API.
 
 ## [Unreleased]
 
+Needs ImageTools 0.2.1.
+
+### Added
+
+- `EncoderSettings.is_box_shown_whole`, on by default, and `ImageFeatures.select`, which takes the features of some
+  images.
+
 ### Fixed
 
+- `encode_boxes` and `encode_box_tensors` encode boxes whole with CLIP, DINOv2, ResNet and ConvNeXt, whose preprocessing
+  keeps only the center of an image: of a person three times as tall as wide, a third or less. Features of boxes differ
+  from those of 0.4.0 for these models; `is_box_shown_whole: false` gives the former ones.
 - `encode_boxes` crops on the host, one image at a time, and only puts the crops of one mini-batch on the device. It
   padded all images to the largest and held them there at once.
 - `encode_boxes` and `encode_box_tensors` raise `IndexError` for a negative image index, which encoded the box in the

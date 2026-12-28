@@ -16,6 +16,7 @@ from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
 
 from .loading import ImageModel, TextModel
+from .preprocessing import CenterCropPadder
 from .results import ImageFeatures, TensorLayout
 from .settings import EncoderSettings
 from .text_encoder import TextEncoder
@@ -233,8 +234,9 @@ class ImageEncoder:
         Returns
         -------
         ImageFeatures[Float32Array]
-            Features of each box, in box order. A box is encoded with every pixel it touches; one that shows no part of
-            its image keeps its row, with the features of the nearest pixel.
+            Features of each box, in box order. A box is cropped with every pixel it touches, and encoded whole unless
+            ``settings.is_box_shown_whole`` is False; one that shows no part of its image keeps its row, with the
+            features of the nearest pixel.
 
         Raises
         ------
@@ -255,7 +257,7 @@ class ImageEncoder:
         by_image: IndexArray = np.argsort(image_indices, kind="stable")
         crops: Iterator[torch.Tensor] = self._iter_crops(images, boxes, image_indices, by_image)
         features: ImageFeatures[torch.Tensor] = ImageFeatures.concatenate(
-            [self._encode(chunk).cpu() for chunk in self._batches(crops)]
+            [part.cpu() for part in self._iter_encode_crops(crops)]
         )
         return features.select(torch.from_numpy(np.argsort(by_image))).to_numpy()
 
@@ -289,7 +291,14 @@ class ImageEncoder:
         IndexError
             If an image index is negative or not below the number of images.
         """
-        return self.encode_tensors(self._crop(images, boxes, image_indices))
+        return ImageFeatures.concatenate(list(self._iter_encode_crops(self._crop(images, boxes, image_indices))))
+
+    def _iter_encode_crops(self, crops: Iterable[torch.Tensor]) -> Iterator[ImageFeatures[torch.Tensor]]:
+        padder: CenterCropPadder | None = self._box_padder
+        # Padded as each mini-batch is taken, so the margins of all crops never exist at once.
+        images: Iterable[torch.Tensor] = crops if padder is None else map(padder.pad, crops)
+        for chunk in self._batches(images):
+            yield self._encode(chunk)
 
     @classmethod
     def _iter_crops(
@@ -317,6 +326,12 @@ class ImageEncoder:
             raise ValueError("boxes must contain at least one box.")
         crops: list[torch.Tensor] = WholePixelCropper.crop(images, boxes, image_indices)
         return crops if images.channel_order is ChannelOrder.RGB else [crop.flip(0) for crop in crops]
+
+    @cached_property
+    def _box_padder(self) -> CenterCropPadder | None:
+        if not self.settings.is_box_shown_whole:
+            return None
+        return CenterCropPadder.from_image_processor(self.image_processor)
 
     @cached_property
     def _layout(self) -> TensorLayout:

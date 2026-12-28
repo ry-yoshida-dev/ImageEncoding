@@ -99,6 +99,23 @@ def test_refuses_an_index_without_an_image(index: int, tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.parametrize("is_box_shown_whole", [True, False])
+def test_the_ends_of_a_tall_box_count_unless_the_settings_cut_them_off(
+    is_box_shown_whole: bool, tmp_path: Path
+) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.CLIP, tmp_path)
+    encoder: ImageEncoder = replace(
+        EncoderLoader.load(replace(settings, is_box_shown_whole=is_box_shown_whole)),
+        image_processor=CLIPImageProcessor(size={"shortest_edge": 32}, crop_size={"height": 32, "width": 32}),
+    )
+    dark: Image.Image = Image.new("RGB", (80, 180))
+    lit: Image.Image = dark.copy()
+    lit.paste((255, 255, 255), (10, 0, 70, 40))
+    boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[10.0, 0.0, 70.0, 180.0]] * 2), Box2DFormat.XYXY)
+    vectors: Float32Array = encoder.encode_boxes([dark, lit], boxes, np.arange(2)).global_feature
+    assert bool(np.abs(vectors[0] - vectors[1]).max() > 1e-3) is is_box_shown_whole
+
+
 def test_boxes_are_cropped_from_one_image_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
     batch_sizes: list[int] = []

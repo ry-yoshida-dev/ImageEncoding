@@ -65,6 +65,7 @@ def test_presets_name_pinned_weights_and_every_field(name: str) -> None:
     assert settings.weights.name in settings.backend.checkpoint_loader.WEIGHTS
     path: Path = Path(image_encoding.__file__).parent / "config" / f"{name}.yaml"
     document: DictConfig = cast(DictConfig, OmegaConf.load(path))
+    assert set(document["encoder"]) == {field.name for field in fields(EncoderSettings)}
     for key, section_type in (("weights", WeightsSettings), ("features", FeatureSettings)):
         assert set(document["encoder"][key]) == {field.name for field in fields(section_type)}
 

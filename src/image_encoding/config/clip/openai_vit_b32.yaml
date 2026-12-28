@@ -10,6 +10,7 @@ encoder:
     is_local_included: true
     is_layer_normalized: true
     is_patch_mean_embedded: false
+  is_box_shown_whole: true
   execution:
     device: auto
     precision: float32
