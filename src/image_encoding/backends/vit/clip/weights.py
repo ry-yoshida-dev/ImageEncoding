@@ -10,9 +10,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_OPENAI: TransformersPublisher = TransformersPublisher(
+_OPENAI: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="openai",
     origin=WorkOrigin(
         authors="Alec Radford et al., OpenAI",
@@ -22,7 +22,7 @@ _OPENAI: TransformersPublisher = TransformersPublisher(
     weights_license=License.MIT,
 )
 
-_LAION: TransformersPublisher = TransformersPublisher(
+_LAION: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="laion",
     origin=WorkOrigin(
         authors="Mehdi Cherti et al., LAION",
@@ -32,7 +32,7 @@ _LAION: TransformersPublisher = TransformersPublisher(
     weights_license=License.MIT,
 )
 
-_METACLIP: TransformersPublisher = TransformersPublisher(
+_METACLIP: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="facebook",
     origin=WorkOrigin(
         authors="Hu Xu et al., Meta",
@@ -42,7 +42,7 @@ _METACLIP: TransformersPublisher = TransformersPublisher(
     weights_license=License.CC_BY_NC_4_0,
 )
 
-_METACLIP_2: TransformersPublisher = TransformersPublisher(
+_METACLIP_2: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="facebook",
     origin=WorkOrigin(
         authors="Yung-Sung Chuang et al., Meta",
@@ -52,7 +52,7 @@ _METACLIP_2: TransformersPublisher = TransformersPublisher(
     weights_license=License.CC_BY_NC_4_0,
 )
 
-_DFN: TransformersPublisher = TransformersPublisher(
+_DFN: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="apple",
     origin=WorkOrigin(
         authors="Alex Fang et al., Apple",

@@ -7,7 +7,7 @@ from typing import cast
 import torch
 from array_type import Float32Array
 from image_container import HighBitDepth, ImageInput, PILImageContainer
-from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRuntime
 from license_kit import LicenseExpression
 from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
@@ -106,12 +106,12 @@ class ImageEncoder:
         ValueError
             If the models were loaded for other features than those of the settings.
         """
-        runtime: TorchRuntime = TorchRuntime(settings.execution.device, settings.execution.precision)
+        placement: TorchDevicePlacement = TorchDevicePlacement(settings.execution.device, settings.execution.precision)
         return cls(
             settings=settings,
             image_processor=image_processor,
-            model=TorchModelRuntime(image_model, runtime, image_model.INPUT_NAMES, image_model.output_names),
-            text_encoder=None if text_model is None else TextEncoder.from_model(text_model, runtime),
+            model=TorchModelRuntime(image_model, placement, image_model.INPUT_NAMES, image_model.output_names),
+            text_encoder=None if text_model is None else TextEncoder.from_model(text_model, placement),
             license=license,
         )
 

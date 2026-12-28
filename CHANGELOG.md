@@ -82,6 +82,12 @@ the API.
 - **Breaking:** `FeatureOutput` and `FeatureKind` are gone: model outputs go by their names, such as
   `layer_3_patch_tokens`. `to_outputs` and `from_outputs` are `to_model_tensors` and `from_model_tensors`.
 - **Breaking:** exported image encoders record these settings and return these arrays, so every export must be made again.
+- **Breaking:** the `runtime` of `TextEncoder.from_model` is `placement`, a `TorchDevicePlacement`, as `inference-engine` now
+  names its `TorchRuntime`.
+
+  | Before | Now |
+  | ------ | --- |
+  | `TextEncoder.from_model(model, runtime=TorchRuntime(...))` | `TextEncoder.from_model(model, placement=TorchDevicePlacement(...))` |
 
 ## [0.1.0] - 2026-12-27
 

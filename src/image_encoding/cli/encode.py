@@ -9,7 +9,7 @@ from typing import ClassVar, TextIO
 import numpy as np
 from array_type import Float32Array
 from hugging_face_account import HubSettings
-from image_container import Extention, HighBitDepth, ImageFormat, ImageIterator
+from image_container import HighBitDepth, ImageExtension, ImageFormat, ImageIterator
 from inference_engine import Device, Precision, RuntimeSettings
 from model_downloader import ModelDownloader
 
@@ -43,14 +43,14 @@ class EncodeCommand:
     GLOBAL_ARRAY: ClassVar[str] = "global_feature"
     LOCAL_ARRAY: ClassVar[str] = "local_feature_map"
     EMBEDDING_ARRAY: ClassVar[str] = "embedding"
-    IMAGE_EXTENSIONS: ClassVar[tuple[Extention, ...]] = (
-        Extention.JPG,
-        Extention.JPEG,
-        Extention.PNG,
-        Extention.BMP,
-        Extention.WEBP,
-        Extention.GIF,
-        Extention.TIFF,
+    IMAGE_EXTENSIONS: ClassVar[tuple[ImageExtension, ...]] = (
+        ImageExtension.JPG,
+        ImageExtension.JPEG,
+        ImageExtension.PNG,
+        ImageExtension.BMP,
+        ImageExtension.WEBP,
+        ImageExtension.GIF,
+        ImageExtension.TIFF,
     )
 
     @classmethod

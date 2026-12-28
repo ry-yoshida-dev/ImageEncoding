@@ -4,7 +4,7 @@ from typing import cast
 
 import torch
 from array_type import Float32Array
-from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
 from .loading import TextModel
@@ -42,7 +42,7 @@ class TextEncoder:
     is_lowercased: bool
 
     @classmethod
-    def from_model(cls, model: TextModel, runtime: TorchRuntime) -> "TextEncoder":
+    def from_model(cls, model: TextModel, placement: TorchDevicePlacement) -> "TextEncoder":
         """
         Run a loaded text model with PyTorch.
 
@@ -50,7 +50,7 @@ class TextEncoder:
         ----------
         model : TextModel
             Text model of the checkpoint, moved in place.
-        runtime : TorchRuntime
+        placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -60,7 +60,7 @@ class TextEncoder:
         """
         return cls(
             tokenizer=model.tokenizer,
-            model=TorchModelRuntime(model, runtime, model.INPUT_NAMES, [TextModel.OUTPUT_NAME]),
+            model=TorchModelRuntime(model, placement, model.INPUT_NAMES, [TextModel.OUTPUT_NAME]),
             logit_scale=model.logit_scale,
             logit_bias=model.logit_bias,
             token_limit=model.token_limit,

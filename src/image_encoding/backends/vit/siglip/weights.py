@@ -7,9 +7,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_SIGLIP: TransformersPublisher = TransformersPublisher(
+_SIGLIP: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="google",
     origin=WorkOrigin(
         authors="Xiaohua Zhai et al., Google DeepMind",
@@ -19,7 +19,7 @@ _SIGLIP: TransformersPublisher = TransformersPublisher(
     weights_license=License.APACHE_2_0,
 )
 
-_SIGLIP_2: TransformersPublisher = TransformersPublisher(
+_SIGLIP_2: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="google",
     origin=WorkOrigin(
         authors="Michael Tschannen et al., Google DeepMind",
