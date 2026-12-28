@@ -75,6 +75,18 @@ def test_refuses_invalid_arguments(arguments: list[str], tmp_path: Path) -> None
         EncodeCommand.run([*arguments, "--output-directory", str(tmp_path)], io.StringIO(), io.StringIO())
 
 
+def test_refuses_an_image_whose_features_the_texts_would_overwrite(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Texts.npz and texts.npz are one file on the usual file systems of macOS and Windows.
+    image: Path = tmp_path / "Texts.png"
+    random_images((8, 8))[0].save(image)
+    arguments: list[str] = [str(image), "--preset", "clip/openai_vit_b16", "--output-directory", str(tmp_path)]
+    with pytest.raises(SystemExit):
+        EncodeCommand.run([*arguments, "--texts", "cat"], io.StringIO(), io.StringIO())
+    assert "collide with texts.npz" in capsys.readouterr().err
+
+
 def test_names_the_file_it_cannot_read(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     arguments: list[str] = ["--config", str(tmp_path / "missing.yaml"), "--texts", "cat"]
     with pytest.raises(SystemExit):

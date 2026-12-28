@@ -1,4 +1,4 @@
-from inference_engine import RuntimeKind
+from inference_engine import RuntimeKind, TorchDevicePlacement
 from license_kit import LicenseExpression
 from model_downloader import ModelDownloader
 
@@ -41,8 +41,10 @@ class EncoderLoader:
         license_kit.UseRestrictionError
             If the licensing does not permit the intended use with a permission the use policy accepts.
         ValueError
-            If the settings have an option the backend would have to ignore, the weights have an architecture it does
-            not run, or an export was made with other settings.
+            If the settings have an option the backend would have to ignore or a precision the CPU does not support, the
+            weights have an architecture the backend does not run, or an export was made with other settings.
+        RuntimeError
+            If the requested device, or its bfloat16, is not available.
         IndexError
             If ``features`` requests a layer the model does not have.
         OSError
@@ -54,6 +56,8 @@ class EncoderLoader:
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
                 license: LicenseExpression = downloader.check_use(checkpoint_loader.WEIGHTS, settings.weights)
+                # Refuses a device or precision this machine lacks, before the weights are downloaded.
+                TorchDevicePlacement(settings.execution.device, settings.execution.precision)
                 image_model, image_processor, text_model = checkpoint_loader.load(
                     settings.weights, settings.features, downloader
                 )
