@@ -32,12 +32,12 @@ dependencies = [
     "array-type>=0.1.0",
     "dataclass-initializer>=0.2.0",
     "dictconfig-handler>=0.3.0",
-    "file-downloader>=0.2.0",
+    "file-downloader @ git+https://github.com/ry-yoshida-dev/FileDownloader.git@auto-refactoring",
     "hugging-face-account>=0.2.1",
     "image-container>=0.4.0",
     "inference-engine>=0.4.0",
     "license-kit>=0.4.0",
-    "model-downloader>=0.4.0",
+    "model-downloader @ git+https://github.com/ry-yoshida-dev/ModelDownloader.git@auto-refactoring",
     "model-loader[transformers]>=0.1.0",
 ]
 
@@ -117,10 +117,8 @@ url = "https://ry-yoshida-dev.github.io/python-index/simple/"
 array-type = {index = "ry-yoshida-dev"}
 dataclass-initializer = {index = "ry-yoshida-dev"}
 dictconfig-handler = {index = "ry-yoshida-dev"}
-file-downloader = {index = "ry-yoshida-dev"}
 hugging-face-account = {index = "ry-yoshida-dev"}
 image-container = {index = "ry-yoshida-dev"}
 license-kit = {index = "ry-yoshida-dev"}
-model-downloader = {index = "ry-yoshida-dev"}
 model-loader = {index = "ry-yoshida-dev"}
 inference-engine = {index = "ry-yoshida-dev"}
