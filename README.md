@@ -66,7 +66,7 @@ vectors = encoder.encode_box_tensors(frames, boxes, image_indices).l2_normalized
 vectors = encoder.encode_tensors(crops).l2_normalized_global_feature
 ```
 
-The preprocessing of CLIP, DINOv2, ResNet and ConvNeXt keeps only the center of an image. Boxes get margins first, so that they are encoded whole; `is_box_shown_whole: false` in the settings turns that off. Images and crops given as such are always preprocessed as the checkpoint does.
+The preprocessing of CLIP, DINOv2, ResNet and ConvNeXt keeps only the center of an image. Boxes are fitted into that center, with margins, so that they are encoded whole; `is_box_shown_whole: false` in the settings turns that off. Images and crops given as such are always preprocessed as the checkpoint does.
 
 Refuse weights a commercial product may not use, before they are downloaded:
 

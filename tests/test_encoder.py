@@ -1,5 +1,7 @@
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Unpack, cast
 
 import numpy as np
 import pytest
@@ -14,7 +16,8 @@ from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
 from tiny_checkpoints import TOKEN_LIMIT, save_checkpoint, tiny_model, tiny_settings
-from transformers import BaseImageProcessor, CLIPImageProcessor
+from transformers import BaseImageProcessor, CLIPImageProcessor, ViTImageProcessor
+from transformers.processing_utils import ImagesKwargs
 
 from image_encoding import (
     EncoderLoader,
@@ -135,6 +138,57 @@ def test_boxes_are_cropped_from_one_image_at_a_time(tmp_path: Path, monkeypatch:
     assert batch_sizes == [1, 1]
 
 
+@pytest.mark.parametrize("is_cropping", [True, False])
+def test_boxes_do_not_keep_their_images_in_memory(
+    is_cropping: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extra_bytes: list[int] = []
+    process_image: Callable[..., torch.Tensor] = cast(Callable[..., torch.Tensor], ViTImageProcessor.process_image)
+
+    def record(processor: ViTImageProcessor, image: torch.Tensor, **options: Unpack[ImagesKwargs]) -> torch.Tensor:
+        extra_bytes.append(image.untyped_storage().nbytes() - image.numel())
+        return process_image(processor, image, **options)
+
+    monkeypatch.setattr(ViTImageProcessor, "process_image", record)
+    encoder: ImageEncoder = replace(
+        EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path)),
+        image_processor=ViTImageProcessor(
+            size={"shortest_edge": 32} if is_cropping else {"height": 32, "width": 32},
+            crop_size={"height": 32, "width": 32},
+            do_center_crop=is_cropping,
+        ),
+    )
+    boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[4.0, 4.0, 12.0, 20.0]] * 3), Box2DFormat.XYXY)
+    encoder.encode_boxes(random_images((40, 30), (31, 64), (50, 50)), boxes, np.arange(3))
+    assert extra_bytes == [0, 0, 0]
+
+
+@pytest.mark.parametrize("channel_order", [ChannelOrder.RGB, ChannelOrder.BGR])
+def test_fitted_boxes_give_the_same_features_from_the_host_and_the_device(
+    channel_order: ChannelOrder, tmp_path: Path
+) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.CLIP, tmp_path)
+    CLIPImageProcessor(size={"shortest_edge": 36}, crop_size={"height": 32, "width": 32}).save_pretrained(tmp_path)
+    encoder: ImageEncoder = EncoderLoader.load(settings)
+    images: list[Image.Image] = random_images((40, 30), (31, 64), (8, 900))
+    corners: Float64Array = np.asarray(
+        [[2.5, 40.0, 20.0, 60.2], [-5.0, 3.0, 12.0, 99.0], [3.2, 0.0, 3.9, 900.0], [50.0, 50.0, 60.0, 60.0]]
+    )
+    indices: Int64Array = np.asarray([1, 0, 2, 0], dtype=np.int64)
+    expected: ImageFeatures[Float32Array] = encoder.encode_boxes(images, Boxes2D(corners, Box2DFormat.XYXY), indices)
+    features: ImageFeatures[torch.Tensor] = encoder.encode_box_tensors(
+        ImageBatch.from_inputs(images, channel_order=channel_order),
+        Boxes2D(torch.from_numpy(corners), Box2DFormat.XYXY),
+        torch.from_numpy(indices),
+    )
+    for name, values in features.to_model_tensors().items():
+        np.testing.assert_allclose(values, expected.to_model_tensors()[name], atol=1e-5)
+    alone: ImageFeatures[Float32Array] = encoder.encode_boxes(
+        images, Boxes2D(corners[2:3], Box2DFormat.XYXY), indices[2:3]
+    )
+    np.testing.assert_allclose(alone.global_feature[0], expected.global_feature[2], atol=1e-5)
+
+
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs a GPU")
 def test_features_stay_on_the_device(tmp_path: Path) -> None:
     settings: EncoderSettings = tiny_settings(TinyArchitecture.VIT, tmp_path)
@@ -158,6 +212,8 @@ def test_features_stay_on_the_device(tmp_path: Path) -> None:
         [torch.zeros(3, 8, 8)],
         [torch.zeros(8, 8, 3, dtype=torch.uint8)],
         [Image.new("I;16", (8, 8))],
+        [torch.zeros(3, 0, 8, dtype=torch.uint8)],
+        [Image.new("RGB", (0, 8))],
     ],
 )
 def test_refuses_unusable_images(images: list[torch.Tensor], tmp_path: Path) -> None:
@@ -201,6 +257,8 @@ def test_long_texts_are_cut_or_refused(tmp_path: Path) -> None:
         text_encoder.encode(["dog", long_text], is_truncated=False)
     with pytest.raises(ValueError):
         text_encoder.encode([])
+    with pytest.raises(TypeError, match="sequence of strings"):
+        text_encoder.encode("a photo of a cat")
 
 
 def test_clip_without_a_processor_is_prepared_as_openai_clip(tmp_path: Path) -> None:

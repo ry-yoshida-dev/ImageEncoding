@@ -1,3 +1,3 @@
-from .center_crop_padder import CenterCropPadder
+from .center_crop_fitter import CenterCropFitter
 
-__all__ = ["CenterCropPadder"]
+__all__ = ["CenterCropFitter"]

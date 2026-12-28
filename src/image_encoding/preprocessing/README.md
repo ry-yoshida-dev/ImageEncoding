@@ -2,10 +2,10 @@
 
 ## Overview
 
-What is done to images before the image processor of a checkpoint, which resizes and normalizes them.
+What is done to images before the image processor of a checkpoint, or in place of its steps.
 
 ## Components
 
 | Component | Description |
 | --------- | ----------- |
-| [center_crop_padder.py](./center_crop_padder.py) | `CenterCropPadder`, margins that keep an image whole through the center crop of an image processor. |
+| [center_crop_fitter.py](./center_crop_fitter.py) | `CenterCropFitter`, which fits a whole image into the center an image processor would crop it to. |

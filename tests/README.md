@@ -20,7 +20,7 @@ Tests on tiny models with random weights, so nothing is downloaded. Those marked
 | [test_layer_features.py](./test_layer_features.py) | Global feature of a layer, as a feature map and as tokens, with padding and in half precision. |
 | [test_features.py](./test_features.py) | Which arrays each family holds, their meaning, and results. |
 | [test_encoder.py](./test_encoder.py) | Batching, tensors, texts and loading of checkpoints. |
-| [test_center_crop_padder.py](./test_center_crop_padder.py) | Whole images after the center crops of image processors. |
+| [test_center_crop_fitter.py](./test_center_crop_fitter.py) | Whole images in the center crops of image processors. |
 | [test_settings.py](./test_settings.py) | Settings, presets, Hydra, and refusal of a use the licensing does not allow. |
 | [test_onnx_export.py](./test_onnx_export.py) | ONNX Runtime and Triton against PyTorch. |
 | [test_cli.py](./test_cli.py) | The `image-encode` command. |

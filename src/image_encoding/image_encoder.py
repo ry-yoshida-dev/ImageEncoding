@@ -14,9 +14,10 @@ from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRunti
 from license_kit import LicenseExpression
 from PIL import Image
 from transformers import BaseImageProcessor, BatchFeature
+from transformers.processing_utils import ImagesKwargs
 
 from .loading import ImageModel, TextModel
-from .preprocessing import CenterCropPadder
+from .preprocessing import CenterCropFitter
 from .results import ImageFeatures, TensorLayout
 from .settings import EncoderSettings
 from .text_encoder import TextEncoder
@@ -153,7 +154,7 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If ``images`` is empty or an image has more than 8 bits per channel.
+            If ``images`` is empty, or an image has no pixels or more than 8 bits per channel.
         """
         if not images:
             raise ValueError("images must contain at least one image.")
@@ -177,7 +178,7 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If an image has more than 8 bits per channel.
+            If an image has no pixels or more than 8 bits per channel.
         """
         for chunk in self._batches(images):
             yield self._encode(chunk).to_numpy()
@@ -207,8 +208,8 @@ class ImageEncoder:
         TypeError
             If tensors and other images are mixed.
         ValueError
-            If ``images`` is empty, a tensor is not ``uint8`` of shape (3, H, W), or an image has more than 8 bits per
-            channel.
+            If ``images`` is empty, a tensor is not ``uint8`` of shape (3, H, W), or an image has no pixels or more than
+            8 bits per channel.
         """
         if len(images) == 0:
             raise ValueError("images must contain at least one image.")
@@ -291,18 +292,30 @@ class ImageEncoder:
         IndexError
             If an image index is negative or not below the number of images.
         """
-        return ImageFeatures.concatenate(list(self._iter_encode_crops(self._crop(images, boxes, image_indices))))
+        if images.channel_order not in (ChannelOrder.RGB, ChannelOrder.BGR):
+            raise ValueError(f"the channel order must be rgb or bgr. got {images.channel_order.value}")
+        if len(boxes) == 0:
+            raise ValueError("boxes must contain at least one box.")
+        crops: Iterable[torch.Tensor] = WholePixelCropper.crop(images, boxes, image_indices)
+        if images.channel_order is ChannelOrder.BGR:
+            # The crops are views of the images. Flipping copies them, so it waits for the mini-batch of each crop.
+            crops = (crop.flip(0) for crop in crops)
+        return ImageFeatures.concatenate(list(self._iter_encode_crops(crops)))
 
     def _iter_encode_crops(self, crops: Iterable[torch.Tensor]) -> Iterator[ImageFeatures[torch.Tensor]]:
-        padder: CenterCropPadder | None = self._box_padder
-        # Padded as each mini-batch is taken, so the margins of all crops never exist at once.
-        images: Iterable[torch.Tensor] = crops if padder is None else map(padder.pad, crops)
-        for chunk in self._batches(images):
-            yield self._encode(chunk)
+        fitter: CenterCropFitter | None = self._box_fitter
+        device: torch.device = self.model.tensor_device
+        # Crops are views of their images. They are copied, by fitting or as they are, so that a mini-batch of them does
+        # not keep all of its images in memory.
+        prepared: Iterator[torch.Tensor] = (
+            crop.contiguous() if fitter is None else fitter.fit(crop.to(device)) for crop in crops
+        )
+        for chunk in self._batches(prepared):
+            yield self._encode(chunk, is_fitted=fitter is not None)
 
-    @classmethod
+    @staticmethod
     def _iter_crops(
-        cls, images: Sequence[ImageInput], boxes: Boxes2D[FloatArray], image_indices: IndexArray, by_image: IndexArray
+        images: Sequence[ImageInput], boxes: Boxes2D[FloatArray], image_indices: IndexArray, by_image: IndexArray
     ) -> Iterator[torch.Tensor]:
         """
         Crop the boxes in the order ``by_image``, which sorts them by image, converting each image once.
@@ -312,26 +325,17 @@ class ImageEncoder:
             image: ImageBatch = ImageBatch.from_inputs(
                 [images[int(image_indices[rows[0]])]], high_bit_depth=HighBitDepth.RAISE
             )
-            yield from cls._crop(
+            yield from WholePixelCropper.crop(
                 image,
                 Boxes2D(torch.tensor(boxes.value[rows]), boxes.box_format),
                 torch.zeros(len(rows), dtype=torch.int64),
             )
 
-    @staticmethod
-    def _crop(images: ImageBatch, boxes: Boxes2D[torch.Tensor], image_indices: torch.Tensor) -> list[torch.Tensor]:
-        if images.channel_order not in (ChannelOrder.RGB, ChannelOrder.BGR):
-            raise ValueError(f"the channel order must be rgb or bgr. got {images.channel_order.value}")
-        if len(boxes) == 0:
-            raise ValueError("boxes must contain at least one box.")
-        crops: list[torch.Tensor] = WholePixelCropper.crop(images, boxes, image_indices)
-        return crops if images.channel_order is ChannelOrder.RGB else [crop.flip(0) for crop in crops]
-
     @cached_property
-    def _box_padder(self) -> CenterCropPadder | None:
+    def _box_fitter(self) -> CenterCropFitter | None:
         if not self.settings.is_box_shown_whole:
             return None
-        return CenterCropPadder.from_image_processor(self.image_processor)
+        return CenterCropFitter.from_image_processor(self.image_processor)
 
     @cached_property
     def _layout(self) -> TensorLayout:
@@ -341,27 +345,34 @@ class ImageEncoder:
         for chunk in batched(images, self.settings.execution.batch_size):
             tensors: list[torch.Tensor] = [image for image in chunk if isinstance(image, torch.Tensor)]
             if not tensors:
-                yield [
-                    PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.RAISE).value
-                    for image in chunk
-                    if not isinstance(image, torch.Tensor)
-                ]
+                yield [self._pil_image(image) for image in chunk if not isinstance(image, torch.Tensor)]
                 continue
             if len(tensors) != len(chunk):
                 raise TypeError("images must be all tensors or none.")
             for tensor in tensors:
-                if tensor.ndim != 3 or tensor.shape[0] != 3 or tensor.dtype != torch.uint8:
+                if tensor.ndim != 3 or tensor.shape[0] != 3 or tensor.numel() == 0 or tensor.dtype != torch.uint8:
                     raise ValueError(
                         f"image tensors must be uint8 of shape (3, H, W). got {tensor.dtype} {tuple(tensor.shape)}"
                     )
             yield tensors
 
-    def _encode(self, images: list[Image.Image] | list[torch.Tensor]) -> ImageFeatures[torch.Tensor]:
-        features: BatchFeature = self.image_processor(
-            images=images,
-            return_tensors="pt",
-            device=self.model.tensor_device,
-        )
+    @staticmethod
+    def _pil_image(image: ImageInput) -> Image.Image:
+        converted: Image.Image = PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.RAISE).value
+        if 0 in converted.size:
+            raise ValueError(f"images must have pixels. got the size {converted.size}")
+        return converted
+
+    def _encode(
+        self, images: list[Image.Image] | list[torch.Tensor], *, is_fitted: bool = False
+    ) -> ImageFeatures[torch.Tensor]:
+        """
+        Encode one mini-batch, which the image processor resizes unless ``CenterCropFitter`` already did.
+        """
+        options: ImagesKwargs = {"return_tensors": "pt", "device": self.model.tensor_device}
+        if is_fitted:
+            options |= CenterCropFitter.PROCESSOR_OPTIONS
+        features: BatchFeature = self.image_processor(images=images, **options)
         outputs: dict[str, torch.Tensor] = self.model.run_tensors(
             self.model.select_inputs(cast(Mapping[str, torch.Tensor], features))
         )
