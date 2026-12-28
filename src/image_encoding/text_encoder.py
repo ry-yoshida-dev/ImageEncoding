@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
+from threading import Lock
+from typing import ClassVar, cast
 
 import torch
 from array_type import Float32Array
@@ -33,6 +34,10 @@ class TextEncoder:
     is_lowercased : bool
         Whether the model was trained on lowercased texts.
     """
+
+    # A tokenizer keeps the padding and truncation of its last call as state, which calls of other threads would change
+    # before it is read. One lock serves all encoders, since a lock of their own would keep them from being pickled.
+    _TOKENIZER_LOCK: ClassVar[Lock] = Lock()
 
     tokenizer: PreTrainedTokenizerBase
     model: ModelRuntime
@@ -159,7 +164,8 @@ class TextEncoder:
         return torch.nn.functional.normalize(embeddings, dim=-1) if is_l2_normalized else embeddings
 
     def _check_lengths(self, prepared: list[str], texts: Sequence[str]) -> None:
-        encoding: BatchEncoding = self.tokenizer(prepared)
+        with self._TOKENIZER_LOCK:
+            encoding: BatchEncoding = self.tokenizer(prepared)
         token_ids: list[list[int]] = cast(list[list[int]], encoding["input_ids"])
         lengths: list[int] = [len(ids) for ids in token_ids]
         longest: int = max(range(len(texts)), key=lengths.__getitem__)
@@ -169,9 +175,10 @@ class TextEncoder:
             )
 
     def _encode_batch(self, texts: list[str]) -> torch.Tensor:
-        encoding: BatchEncoding = self.tokenizer(
-            texts, padding="max_length", max_length=self.token_limit, truncation=True, return_tensors="pt"
-        )
+        with self._TOKENIZER_LOCK:
+            encoding: BatchEncoding = self.tokenizer(
+                texts, padding="max_length", max_length=self.token_limit, truncation=True, return_tensors="pt"
+            )
         outputs: dict[str, torch.Tensor] = self.model.run_tensors(
             self.model.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
         )
