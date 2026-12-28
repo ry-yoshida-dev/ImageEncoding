@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -32,7 +33,8 @@ class EncodeCommand:
     CLIP and SigLIP and the texts themselves. Weights are fetched with the token of ``HF_TOKEN`` or the stored login;
     ``--hub-cache-directory`` and ``--offline`` choose the cache and forbid requests. Images are read one mini-batch at
     a time, upright as their EXIF orientation says; files that cannot be used are reported on the error stream and
-    skipped. Invalid arguments are reported before the model is loaded.
+    skipped. Invalid arguments, and an output directory that cannot be written or in which a written file would replace
+    an image, are reported before the model is loaded.
 
     Installed as the ``image-encode`` script.
     """
@@ -81,7 +83,8 @@ class EncodeCommand:
         Raises
         ------
         SystemExit
-            If the arguments are invalid, e.g. a missing path, an unknown preset or invalid settings.
+            If the arguments are invalid, e.g. a missing path, an unknown preset or invalid settings, the output
+            directory cannot be used, or the encoder cannot be loaded.
         """
         parser: argparse.ArgumentParser = cls._parser()
         namespace: argparse.Namespace = parser.parse_args(arguments)
@@ -104,21 +107,24 @@ class EncodeCommand:
             checkpoint_loader.check(settings.features)
             if namespace.texts and not checkpoint_loader.IS_JOINT_SPACE_INCLUDED:
                 raise ValueError(f"--texts needs a backend with a text model; {settings.backend} has none.")
+            output_directory: Path = namespace.output_directory
+            cls._prepare_output_directory(output_directory, image_paths)
         except (OSError, KeyError, TypeError, ValueError) as error:
             # A KeyError quotes its message, and the first argument of an OSError may be the number of the error.
             parser.error(str(error.args[0]) if isinstance(error, KeyError) and error.args else str(error))
-        output_directory: Path = namespace.output_directory
-        output_directory.mkdir(parents=True, exist_ok=True)
         hub_cache_directory: Path | None = namespace.hub_cache_directory
-        encoder: ImageEncoder = EncoderLoader.load(
-            settings,
-            ModelDownloader(
-                hub_settings=HubSettings(
-                    cache_directory=None if hub_cache_directory is None else str(hub_cache_directory),
-                    is_offline=bool(namespace.offline),
-                )
-            ),
-        )
+        try:
+            encoder: ImageEncoder = EncoderLoader.load(
+                settings,
+                ModelDownloader(
+                    hub_settings=HubSettings(
+                        cache_directory=None if hub_cache_directory is None else str(hub_cache_directory),
+                        is_offline=bool(namespace.offline),
+                    )
+                ),
+            )
+        except (ImportError, IndexError, OSError, RuntimeError, ValueError) as error:
+            parser.error(f"the encoder cannot be loaded: {error}")
         if image_paths:
             cls._encode_images(
                 encoder, image_paths, output_directory, output, warnings, is_l2_normalized=bool(namespace.l2_normalized)
@@ -151,7 +157,7 @@ class EncodeCommand:
             arrays: dict[str, Float32Array] = cls._arrays(encoder.settings, features, is_l2_normalized=is_l2_normalized)
             for row in range(features.image_count):
                 path: str = images.pending_paths.popleft()
-                destination: Path = output_directory / f"{Path(path).stem}.npz"
+                destination: Path = cls._destination(path, output_directory)
                 np.savez(
                     destination,
                     allow_pickle=False,
@@ -248,3 +254,27 @@ class EncodeCommand:
         # Regardless of case, as the usual file systems of macOS and Windows compare names.
         if texts_stem in {Path(path).stem.casefold() for path in image_paths}:
             raise ValueError(f"an image named {texts_stem!r} would collide with {cls.TEXT_FILE}.")
+
+    @classmethod
+    def _prepare_output_directory(cls, output_directory: Path, image_paths: list[str]) -> None:
+        """
+        Create the output directory, refusing one that cannot be written or in which an image would be replaced.
+        """
+        output_directory.mkdir(parents=True, exist_ok=True)
+        if not os.access(output_directory, os.W_OK | os.X_OK):
+            raise PermissionError(f"--output-directory {output_directory} is not writable.")
+        # Comparing the files, not their names, covers links, relative paths and file systems that ignore case.
+        images: set[tuple[int, int]] = {cls._file_identity(Path(path)) for path in image_paths}
+        written: list[Path] = [cls._destination(path, output_directory) for path in image_paths]
+        for destination in (*written, output_directory / cls.TEXT_FILE):
+            if destination.exists() and cls._file_identity(destination) in images:
+                raise ValueError(f"{destination} is one of the images; choose another --output-directory.")
+
+    @staticmethod
+    def _destination(image_path: str, output_directory: Path) -> Path:
+        return output_directory / f"{Path(image_path).stem}.npz"
+
+    @staticmethod
+    def _file_identity(path: Path) -> tuple[int, int]:
+        status: os.stat_result = path.stat()
+        return status.st_dev, status.st_ino
