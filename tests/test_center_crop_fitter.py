@@ -69,6 +69,16 @@ def test_the_ends_of_a_tall_image_reach_the_model(processor: BaseImageProcessor)
     assert float(whole[1, -1, middle] - whole[1, middle, middle]) > 1.0
 
 
+def test_margins_have_the_mean_color_of_the_processor() -> None:
+    processor: BaseImageProcessor = CLIPImageProcessor(
+        size={"shortest_edge": SIZE}, crop_size={"height": SIZE, "width": SIZE}, image_mean=[0.2, 0.4, 0.8]
+    )
+    fitter: CenterCropFitter | None = CenterCropFitter.from_image_processor(processor)
+    assert fitter is not None
+    fitted: torch.Tensor = fitter.fit(torch.zeros((3, 300, 100), dtype=torch.uint8))
+    assert fitted[:, 0, 0].tolist() == [51, 102, 204]
+
+
 def test_an_image_the_processor_would_not_cut_is_prepared_the_same() -> None:
     processor: BaseImageProcessor = CROPPING_PROCESSORS[0]
     image: torch.Tensor = torch.randint(0, 256, (3, 130, 130), dtype=torch.uint8)

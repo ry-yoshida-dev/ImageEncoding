@@ -1,4 +1,7 @@
+import math
+import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from typing import Unpack, cast
@@ -16,7 +19,14 @@ from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
 from tiny_checkpoints import TOKEN_LIMIT, save_checkpoint, tiny_model, tiny_settings
-from transformers import BaseImageProcessor, CLIPImageProcessor, ViTImageProcessor
+from transformers import (
+    BaseImageProcessor,
+    BatchEncoding,
+    CLIPImageProcessor,
+    PreTrainedModel,
+    PreTrainedTokenizerFast,
+    ViTImageProcessor,
+)
 from transformers.processing_utils import ImagesKwargs
 
 from image_encoding import (
@@ -121,6 +131,25 @@ def test_the_ends_of_a_tall_box_count_unless_the_settings_cut_them_off(
     boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[10.0, 0.0, 70.0, 180.0]] * 2), Box2DFormat.XYXY)
     vectors: Float32Array = encoder.encode_boxes([dark, lit], boxes, np.arange(2)).global_feature
     assert bool(np.abs(vectors[0] - vectors[1]).max() > 1e-3) is is_box_shown_whole
+
+
+def test_a_fitted_box_is_not_resized_and_cropped_again(tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.CLIP, tmp_path))
+    enlarging, exact = (
+        replace(
+            encoder,
+            image_processor=CLIPImageProcessor(size={"shortest_edge": side}, crop_size={"height": 32, "width": 32}),
+        )
+        for side in (36, 32)
+    )
+    images: list[Image.Image] = random_images((64, 64))
+    boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[0.0, 0.0, 64.0, 64.0]]), Box2DFormat.XYXY)
+    # All of a square image fills the crop, as it does for a processor that cuts nothing off.
+    np.testing.assert_allclose(
+        enlarging.encode_boxes(images, boxes, np.zeros(1, dtype=np.int64)).global_feature,
+        exact.encode_images(images).global_feature,
+        atol=1e-6,
+    )
 
 
 def test_boxes_are_cropped_from_one_image_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -307,6 +336,24 @@ def test_texts_are_prepared_as_the_model_was_trained(architecture: TinyArchitect
     assert np.allclose(embeddings[0], embeddings[1], atol=1e-6) is is_case_ignored
 
 
+@pytest.mark.parametrize("architecture", [TinyArchitecture.CLIP, TinyArchitecture.SIGLIP])
+def test_the_trained_scale_and_bias_are_read_from_the_checkpoint(
+    architecture: TinyArchitecture, tmp_path: Path
+) -> None:
+    settings: EncoderSettings = tiny_settings(architecture, tmp_path)
+    model: PreTrainedModel = tiny_model(architecture)
+    is_biased: bool = architecture is TinyArchitecture.SIGLIP
+    with torch.no_grad():
+        model.get_parameter("logit_scale").fill_(math.log(50.0))
+        if is_biased:
+            model.get_parameter("logit_bias").fill_(-7.5)
+    model.save_pretrained(tmp_path)
+    text_encoder: TextEncoder | None = EncoderLoader.load(settings).text_encoder
+    assert text_encoder is not None
+    assert text_encoder.logit_scale == pytest.approx(50.0, rel=1e-5)
+    assert text_encoder.logit_bias == (-7.5 if is_biased else 0.0)
+
+
 def test_long_texts_are_cut_or_refused(tmp_path: Path) -> None:
     text_encoder: TextEncoder | None = EncoderLoader.load(tiny_settings(TinyArchitecture.CLIP, tmp_path)).text_encoder
     assert text_encoder is not None
@@ -320,6 +367,37 @@ def test_long_texts_are_cut_or_refused(tmp_path: Path) -> None:
         text_encoder.encode([])
     with pytest.raises(TypeError, match="sequence of strings"):
         text_encoder.encode("a photo of a cat")
+    for batch_size in (0, -1):
+        with pytest.raises(ValueError, match="batch_size must be positive"):
+            text_encoder.encode(["cat"], batch_size=batch_size)
+
+
+def test_threads_do_not_share_the_state_of_the_tokenizer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    text_encoder: TextEncoder | None = EncoderLoader.load(tiny_settings(TinyArchitecture.CLIP, tmp_path)).text_encoder
+    assert text_encoder is not None
+    texts: list[str] = ["cat", "a photo of a dog"]
+    expected: Float32Array = text_encoder.encode(texts)
+    tokenize: Callable[..., BatchEncoding] = cast(Callable[..., BatchEncoding], PreTrainedTokenizerFast.__call__)
+    running: list[int] = []
+    overlaps: list[int] = []
+
+    def record(tokenizer: PreTrainedTokenizerFast, *arguments: object, **options: object) -> BatchEncoding:
+        overlaps.append(len(running))
+        running.append(1)
+        time.sleep(0.005)
+        encoding: BatchEncoding = tokenize(tokenizer, *arguments, **options)
+        running.pop()
+        return encoding
+
+    def encode(index: int) -> Float32Array:
+        return text_encoder.encode(texts, is_truncated=index % 2 == 0)
+
+    monkeypatch.setattr(PreTrainedTokenizerFast, "__call__", record)
+    with ThreadPoolExecutor(4) as pool:
+        embeddings: list[Float32Array] = list(pool.map(encode, range(12)))
+    assert set(overlaps) == {0}
+    for values in embeddings:
+        np.testing.assert_allclose(values, expected, atol=1e-6)
 
 
 def test_clip_without_a_processor_is_prepared_as_openai_clip(tmp_path: Path) -> None:
@@ -355,6 +433,12 @@ def test_refuses_a_precision_the_device_lacks_before_looking_for_the_weights(tmp
     )
     with pytest.raises(ValueError, match="not supported on the CPU"):
         EncoderLoader.load(settings)
+
+
+def test_refuses_a_model_that_returns_other_features_than_the_settings_ask_for(tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    with pytest.raises(ValueError, match="the image encoder must return"):
+        replace(encoder, settings=replace(encoder.settings, features=FeatureSettings()))
 
 
 def test_refuses_a_checkpoint_of_another_architecture(tmp_path: Path) -> None:

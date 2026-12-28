@@ -253,12 +253,12 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
 
     def cpu(self: "ImageFeatures[torch.Tensor]") -> "ImageFeatures[torch.Tensor]":
         """
-        Copy the features to the host as tensors.
+        Move the features to the host as tensors.
 
         Returns
         -------
         ImageFeatures[torch.Tensor]
-            The same features on the CPU.
+            The same features on the CPU; those already there are shared, not copied.
         """
         return self._with_values({output: values.cpu() for output, values in self.to_model_tensors().items()})
 
@@ -269,10 +269,11 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
         Returns
         -------
         ImageFeatures[Float32Array]
-            The same features as float32 arrays.
+            The same features as float32 arrays, which share no memory with the tensors or each other.
         """
+        # On the CPU, cpu() copies nothing, and a layer requested twice, such as 12 and -1, is one tensor.
         arrays: dict[str, Float32Array] = {
-            output: values.cpu().numpy() for output, values in self.to_model_tensors().items()
+            output: values.to("cpu", copy=True).numpy() for output, values in self.to_model_tensors().items()
         }
         return self._with_values(arrays)
 

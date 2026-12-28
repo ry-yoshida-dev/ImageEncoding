@@ -7,7 +7,7 @@ from array_type import Float32Array
 from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
-from tiny_checkpoints import tiny_settings
+from tiny_checkpoints import IMAGE_SIZE, tiny_settings
 
 from image_encoding import (
     ClassTokenFeatures,
@@ -16,6 +16,7 @@ from image_encoding import (
     EncoderLoader,
     FeatureSettings,
     GlobalOnlyFeatures,
+    ImageEncoder,
     ImageFeatures,
     LayerFeatures,
     PatchTokenFeatures,
@@ -120,6 +121,7 @@ def test_the_global_feature_is_the_output_of_the_head(backend: EncoderBackend, i
     before: torch.Tensor = values["global_feature"]
     expected: torch.Tensor = values[ImageFeatures.EMBEDDING_NAME] if is_head_included else before
     torch.testing.assert_close(features.global_feature, expected)
+    torch.testing.assert_close(features.l2_normalized_global_feature, expected / expected.norm(dim=1, keepdim=True))
     torch.testing.assert_close(features.last.global_feature, before)
 
 
@@ -208,3 +210,27 @@ def test_leaving_out_local_features_keeps_the_global_ones(architecture: TinyArch
 def test_refuses_layers_out_of_range(tmp_path: Path) -> None:
     with pytest.raises(IndexError):
         EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path, FeatureSettings(layers=(3,))))
+
+
+@pytest.mark.parametrize("architecture", [TinyArchitecture.VIT, TinyArchitecture.CLIP])
+def test_global_features_do_not_keep_the_patch_tokens_in_memory(architecture: TinyArchitecture, tmp_path: Path) -> None:
+    settings: FeatureSettings = FeatureSettings(layers=(0, 1), is_local_included=False)
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(architecture, tmp_path, settings))
+    pixels: torch.Tensor = torch.rand(2, 3, IMAGE_SIZE, IMAGE_SIZE)
+    for name, values in encoder.model.run_tensors({"pixel_values": pixels}).items():
+        assert values.untyped_storage().nbytes() == values.nbytes, name
+
+
+@pytest.mark.parametrize("architecture", [TinyArchitecture.RESNET, TinyArchitecture.VIT])
+def test_arrays_share_no_memory(architecture: TinyArchitecture, tmp_path: Path) -> None:
+    # Both numbers name the last layer.
+    settings: FeatureSettings = FeatureSettings(layers=(2, -1))
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(architecture, tmp_path, settings))
+    (streamed,) = encoder.iter_encode_images(random_images((40, 30)))
+    tensors: ImageFeatures[torch.Tensor] = encoder.encode_tensors(random_images((40, 30)))
+    for arrays in (streamed, tensors.to_numpy()):
+        for values in arrays.to_model_tensors().values():
+            values[:] = 0.0
+            assert sum(not other.any() for other in arrays.to_model_tensors().values()) == 1
+            values[:] = 1.0
+    assert not any(bool((values == 1.0).all()) for values in tensors.to_model_tensors().values())

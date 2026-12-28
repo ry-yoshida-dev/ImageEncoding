@@ -18,13 +18,13 @@ from inference_engine import (
     TritonProtocol,
 )
 from inference_engine.testing import InProcessTritonServer
-from license_kit import License
-from model_downloader import WeightsSettings
+from license_kit import License, LicenseExpression
+from model_downloader import ModelCatalog, ModelDownloader, WeightsSettings
 from PIL import Image
 from reid_reference import clip_reid_vision_transformer, osnet_ain
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
-from tiny_checkpoints import tiny_settings
+from tiny_checkpoints import tiny_model, tiny_settings
 from transformers import CLIPImageProcessor
 
 from image_encoding import (
@@ -36,6 +36,7 @@ from image_encoding import (
     ImageEncoder,
 )
 from image_encoding.export import ExportedImageEncoder, ExportedTextEncoder
+from image_encoding.export.onnx import EncoderOnnxSource
 
 ONNX_RUNTIME: RuntimeSettings = RuntimeSettings(device=Device.CPU, batch_size=2, runtime=RuntimeKind.ONNX)
 SIZES: tuple[tuple[int, int], ...] = ((40, 30), (31, 64), (32, 32))
@@ -184,6 +185,43 @@ def test_a_failed_export_leaves_no_record_of_the_models_it_replaced(
         EncoderLoader.load(exported)
     with pytest.raises(FileNotFoundError):
         ExportedTextEncoder.read(tmp_path / "export")
+
+
+def test_a_failed_export_of_an_image_encoder_leaves_no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.VIT, tmp_path / "checkpoint")
+    EncoderExporter().export(settings, tmp_path / "export")
+
+    def fail(*_: object) -> None:
+        raise OSError("the disk is full.")
+
+    monkeypatch.setattr(EncoderOnnxSource, "save_companions", fail)
+    with pytest.raises(OSError, match="disk is full"):
+        EncoderExporter().export(settings, tmp_path / "export")
+    with pytest.raises(FileNotFoundError):
+        ExportedImageEncoder.read(tmp_path / "export")
+
+
+def test_an_export_has_the_license_of_the_weights_it_was_made_from(tmp_path: Path) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.RESNET, tmp_path / "checkpoint")
+    record: ExportedImageEncoder = EncoderExporter().export(settings, tmp_path / "export")
+    replace(record, source_weights="resnet-50").write(tmp_path / "export")
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    catalog: ModelCatalog = settings.backend.checkpoint_loader.WEIGHTS
+    expected: LicenseExpression = ModelDownloader().check_use(catalog, WeightsSettings(name="resnet-50"))
+    assert expected != EncoderLoader.load(settings).license
+    assert EncoderLoader.load(exported).license == expected
+
+
+def test_half_precision_weights_are_exported_in_float32(tmp_path: Path) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.VIT, tmp_path / "checkpoint")
+    tiny_model(TinyArchitecture.VIT).half().save_pretrained(tmp_path / "checkpoint")
+    EncoderExporter().export(settings, tmp_path / "export")
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(exported))
 
 
 def test_refuses_to_export_naflex(tmp_path: Path) -> None:

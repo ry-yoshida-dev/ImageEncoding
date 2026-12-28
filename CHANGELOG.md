@@ -38,9 +38,19 @@ Needs InferenceEngine 0.7.0.
 - `image-encode` refuses an image named like `Texts.jpg` together with `--texts`, whose `texts.npz` replaced its features on
   file systems that ignore case, as those of macOS and Windows do.
 - `EncoderLoader` refuses a device or precision the machine lacks before it downloads and loads the weights, not after.
-- An export into the directory of an earlier one removes the record of its text encoder first. After an export that failed
+- An export into the directory of an earlier one removes the records of its models first. After an export that failed
   midway, the directory still loaded, with new models beside old ones.
 - `image-encode` names the file it cannot read; it printed the number of the error, such as `2`.
+- Without local features, Vision Transformers with a class token no longer keep all tokens of every mini-batch in memory
+  until the last image is encoded, on the device with `encode_tensors` and on the CPU also with `encode_images`. DINOv2 at
+  224 pixels held 257 times what the class tokens take.
+- Arrays from `ImageFeatures.to_numpy` and `iter_encode_images` own their memory. On the CPU they shared it with the
+  tensors, and a layer requested twice, such as 12 and -1, was one array, so that changing one changed the other.
+- `TextEncoder` may be used from several threads with different `is_truncated`. Now and then a call failed, as the calls
+  changed the padding and truncation of each other.
+- `image-encode` refuses an output directory in which a written file would replace an image, such as through a link. One
+  it cannot write to is refused before the encoder is loaded, not after the first mini-batch.
+- `image-encode` says in one line why an encoder cannot be loaded, instead of a traceback.
 
 ## [0.5.0] - 2026-12-28
 
