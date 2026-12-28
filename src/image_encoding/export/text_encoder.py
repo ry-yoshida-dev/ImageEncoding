@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import ClassVar, override
 
-from inference_engine import ExportManifest
+from inference_engine import ExportedModels
 
 
 @dataclass(frozen=True, kw_only=True)
-class TextEncoderManifest(ExportManifest):
+class ExportedTextEncoder(ExportedModels):
     """
     What an export directory of a joint image-text checkpoint records of its text encoder.
 
@@ -25,7 +25,7 @@ class TextEncoderManifest(ExportManifest):
         Learned offset of the scaled similarities; ``0.0`` for CLIP.
     """
 
-    MANIFEST_FILE: ClassVar[str] = "text_encoder.json"
+    FILE_NAME: ClassVar[str] = "text_encoder.json"
     MODEL_NAME: ClassVar[str] = "text_encoder"
     EXPORT_KIND: ClassVar[str] = "text encoder"
 

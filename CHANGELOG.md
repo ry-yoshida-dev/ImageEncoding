@@ -7,6 +7,22 @@ the API.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+Needs InferenceEngine 0.6.0.
+
+### Changed
+
+- **Breaking:** what was called an export manifest is named after what it holds, as in InferenceEngine. The JSON files
+  are unchanged, so existing exports load.
+
+  | Before | After |
+  | ------ | ----- |
+  | `ImageEncoderManifest` | `ExportedImageEncoder` |
+  | `TextEncoderManifest` | `ExportedTextEncoder` |
+  | `export.manifest` | `export.image_encoder` |
+  | `export.text_manifest` | `export.text_encoder` |
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed

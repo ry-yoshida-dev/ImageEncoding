@@ -5,7 +5,7 @@ from model_downloader import ModelDownloader
 
 from ...loading import CheckpointLoader
 from ...settings import EncoderSettings
-from ..manifest import ImageEncoderManifest
+from ..image_encoder import ExportedImageEncoder
 from .source import EncoderOnnxSource
 
 
@@ -23,7 +23,7 @@ class EncoderExporter:
         export_settings: OnnxExportSettings | None = None,
         *,
         model_downloader: ModelDownloader | None = None,
-    ) -> ImageEncoderManifest:
+    ) -> ExportedImageEncoder:
         """
         Export the checkpoint of ``settings``.
 
@@ -41,8 +41,8 @@ class EncoderExporter:
 
         Returns
         -------
-        ImageEncoderManifest
-            Manifest of the image encoder, saved in ``directory``.
+        ExportedImageEncoder
+            Exported image encoder, as recorded in ``directory``.
 
         Raises
         ------

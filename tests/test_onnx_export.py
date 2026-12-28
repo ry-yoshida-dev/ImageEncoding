@@ -25,7 +25,7 @@ from image_encoding import (
     FeatureSettings,
     ImageEncoder,
 )
-from image_encoding.export import ImageEncoderManifest, TextEncoderManifest
+from image_encoding.export import ExportedImageEncoder, ExportedTextEncoder
 
 ONNX_RUNTIME: RuntimeSettings = RuntimeSettings(device=Device.CPU, batch_size=2, runtime=RuntimeKind.ONNX)
 SIZES: tuple[tuple[int, int], ...] = ((40, 30), (31, 64), (32, 32))
@@ -95,14 +95,14 @@ def test_reid_models_are_exported(backend: EncoderBackend, tmp_path: Path) -> No
 
 def test_triton_matches_pytorch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     settings: EncoderSettings = tiny_settings(TinyArchitecture.CLIP, tmp_path / "checkpoint")
-    manifest: ImageEncoderManifest = EncoderExporter().export(
+    exported_models: ExportedImageEncoder = EncoderExporter().export(
         settings,
         tmp_path / "export",
         OnnxExportSettings(runtime=RuntimeKind.TRITON, triton_model_name_prefix="tiny_clip"),
     )
-    assert manifest.image_encoder == "tiny_clip_image_encoder"
+    assert exported_models.image_encoder == "tiny_clip_image_encoder"
     server: InProcessTritonServer = InProcessTritonServer(
-        tmp_path / "export" / ImageEncoderManifest.TRITON_REPOSITORY_DIRECTORY, TritonProtocol.HTTP, "triton:8000"
+        tmp_path / "export" / ExportedImageEncoder.TRITON_REPOSITORY_DIRECTORY, TritonProtocol.HTTP, "triton:8000"
     )
     monkeypatch.setitem(sys.modules, TritonProtocol.HTTP.client_module, server.client_module())
     served: EncoderSettings = replace(
@@ -140,9 +140,9 @@ def test_refuses_to_export_naflex(tmp_path: Path) -> None:
 @pytest.mark.parametrize("architecture", [TinyArchitecture.CLIP, TinyArchitecture.SIGLIP])
 def test_each_model_holds_the_weights_of_its_own_side(architecture: TinyArchitecture, tmp_path: Path) -> None:
     EncoderExporter().export(tiny_settings(architecture, tmp_path / "checkpoint"), tmp_path / "export")
-    for manifest, other_side in ((ImageEncoderManifest, "text_model"), (TextEncoderManifest, "vision_model")):
+    for exported_models, other_side in ((ExportedImageEncoder, "text_model"), (ExportedTextEncoder, "vision_model")):
         model: onnx.ModelProto = onnx.load(
-            str(tmp_path / "export" / f"{manifest.MODEL_NAME}.onnx"), load_external_data=False
+            str(tmp_path / "export" / f"{exported_models.MODEL_NAME}.onnx"), load_external_data=False
         )
         names: list[str] = [initializer.name for initializer in model.graph.initializer]
         assert names

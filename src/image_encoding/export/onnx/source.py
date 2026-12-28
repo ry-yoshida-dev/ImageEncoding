@@ -10,18 +10,18 @@ from transformers import BaseImageProcessor, BatchFeature
 
 from ...loading import ImageModel, TextModel
 from ...settings import EncoderSettings
-from ..manifest import ImageEncoderManifest
-from ..text_manifest import TextEncoderManifest
+from ..image_encoder import ExportedImageEncoder
+from ..text_encoder import ExportedTextEncoder
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
-class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
+class EncoderOnnxSource(OnnxCheckpointSource[ExportedImageEncoder]):
     """
     What is exported of a loaded checkpoint, whatever its backend: the image encoder, and the text encoder of a joint
     image-text checkpoint.
 
     The image encoder is the ``ImageModel``, the module PyTorch runs, with the features of the settings baked in.
-    The image processor, the tokenizer and the manifest of the text encoder are saved with them.
+    The image processor, the tokenizer and the record of the text encoder are saved with them.
 
     Attributes
     ----------
@@ -61,17 +61,17 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
         Returns
         -------
         dict[str, OnnxModelSource]
-            Models by the ``MODEL_NAME`` of their manifest.
+            Models by the ``MODEL_NAME`` of their record.
         """
-        models: dict[str, OnnxModelSource] = {ImageEncoderManifest.MODEL_NAME: self._image_encoder()}
+        models: dict[str, OnnxModelSource] = {ExportedImageEncoder.MODEL_NAME: self._image_encoder()}
         if self.text_model is not None:
-            models[TextEncoderManifest.MODEL_NAME] = self._text_encoder(self.text_model)
+            models[ExportedTextEncoder.MODEL_NAME] = self._text_encoder(self.text_model)
         return models
 
     @override
     def save_companions(self, directory: Path, runtime: RuntimeKind, model_names: Mapping[str, str]) -> None:
         """
-        Save the image processor and, with a text encoder, its tokenizer and manifest.
+        Save the image processor and, with a text encoder, its tokenizer and record.
 
         Parameters
         ----------
@@ -85,12 +85,12 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
         self.image_processor.save_pretrained(directory)
         if self.text_model is None:
             # A directory exported before from a joint image-text checkpoint would otherwise keep its text side.
-            (directory / TextEncoderManifest.MANIFEST_FILE).unlink(missing_ok=True)
+            (directory / ExportedTextEncoder.FILE_NAME).unlink(missing_ok=True)
             return
         self.text_model.tokenizer.save_pretrained(directory)
-        TextEncoderManifest(
+        ExportedTextEncoder(
             runtime=runtime,
-            text_encoder=model_names[TextEncoderManifest.MODEL_NAME],
+            text_encoder=model_names[ExportedTextEncoder.MODEL_NAME],
             token_limit=self.text_model.token_limit,
             is_lowercased=self.text_model.IS_LOWERCASED,
             logit_scale=self.text_model.logit_scale,
@@ -98,7 +98,7 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
         ).write(directory)
 
     @override
-    def manifest(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> ImageEncoderManifest:
+    def exported_models(self, runtime: RuntimeKind, model_names: Mapping[str, str]) -> ExportedImageEncoder:
         """
         Record the settings baked into the image encoder.
 
@@ -111,15 +111,15 @@ class EncoderOnnxSource(OnnxCheckpointSource[ImageEncoderManifest]):
 
         Returns
         -------
-        ImageEncoderManifest
-            Manifest of the image encoder.
+        ExportedImageEncoder
+            Exported image encoder.
         """
-        return ImageEncoderManifest(
+        return ExportedImageEncoder(
             runtime=runtime,
             backend=self.settings.backend,
             features=self.settings.features,
             source_weights=self.settings.weights.name,
-            image_encoder=model_names[ImageEncoderManifest.MODEL_NAME],
+            image_encoder=model_names[ExportedImageEncoder.MODEL_NAME],
         )
 
     def _image_encoder(self) -> OnnxModelSource:
