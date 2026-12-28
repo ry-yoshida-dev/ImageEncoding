@@ -9,6 +9,8 @@ the API.
 
 ### Changed
 
+- Needs DictConfigHandler 0.3.1, ImageContainer 0.5.1, InferenceEngine 0.8.0, ModelDownloader 0.6.0 and ModelLoader 0.2.0.
+- The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** `CenterCropFitter` replaces `CenterCropPadder` in `image_encoding.preprocessing`: a box is resized straight
   into the center crop of the image processor instead of being padded at its own size first. Features of boxes differ
   slightly from those of 0.5.0 for CLIP, DINOv2, ResNet and ConvNeXt.
