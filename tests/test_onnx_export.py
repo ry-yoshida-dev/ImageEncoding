@@ -6,7 +6,8 @@ import numpy as np
 import onnx
 import pytest
 import torch
-from array_type import Float32Array
+from array_type import Float32Array, Float64Array
+from geometry.planar import Box2DFormat, Boxes2D
 from inference_engine import Device, OnnxExportSettings, RuntimeKind, RuntimeSettings, TritonProtocol
 from inference_engine.testing import InProcessTritonServer
 from license_kit import License
@@ -16,6 +17,7 @@ from reid_reference import clip_reid_vision_transformer, osnet_ain
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
 from tiny_checkpoints import tiny_settings
+from transformers import CLIPImageProcessor
 
 from image_encoding import (
     EncoderBackend,
@@ -56,6 +58,27 @@ def test_onnx_runtime_matches_pytorch(architecture: TinyArchitecture, tmp_path: 
         settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
     )
     _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(exported))
+
+
+def test_exports_encode_boxes_whole_too(tmp_path: Path) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.CLIP, tmp_path / "checkpoint")
+    CLIPImageProcessor(size={"shortest_edge": 36}, crop_size={"height": 32, "width": 32}).save_pretrained(
+        tmp_path / "checkpoint"
+    )
+    EncoderExporter().export(settings, tmp_path / "export")
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    images: list[Image.Image] = random_images((40, 200))
+    boxes: Boxes2D[Float64Array] = Boxes2D(
+        np.asarray([[3.0, 0.0, 30.0, 200.0], [3.0, 60.0, 30.0, 140.0], [0.0, 0.0, 1.0, 200.0]]), Box2DFormat.XYXY
+    )
+    vectors: list[Float32Array] = [
+        EncoderLoader.load(choice).encode_boxes(images, boxes, np.zeros(3, dtype=np.int64)).global_feature
+        for choice in (settings, exported, replace(exported, is_box_shown_whole=False))
+    ]
+    np.testing.assert_allclose(vectors[1], vectors[0], atol=2e-5)
+    assert np.abs(vectors[2][0] - vectors[0][0]).max() > 1e-4
 
 
 @pytest.mark.parametrize("architecture", [TinyArchitecture.CLIP, TinyArchitecture.METACLIP_2, TinyArchitecture.SIGLIP])

@@ -11,7 +11,44 @@ Needs InferenceEngine 0.7.0.
 
 ### Changed
 
+- **Breaking:** `CenterCropFitter` replaces `CenterCropPadder` in `image_encoding.preprocessing`: a box is resized straight
+  into the center crop of the image processor instead of being padded at its own size first. Features of boxes differ
+  slightly from those of 0.5.0 for CLIP, DINOv2, ResNet and ConvNeXt.
 - The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
+
+### Fixed
+
+- `encode_boxes` and `encode_box_tensors` cut off up to an eighth of a small box at the top and left, and placed it off
+  center, with DINOv2, ResNet and ConvNeXt, as its margins were rounded to whole pixels of the box.
+- A long, thin box no longer takes the memory of a square of its length: one of 5 x 4000 pixels took 63 MB per crop with
+  DINOv2, now 0.15 MB.
+- `encode_boxes` no longer keeps every image of a mini-batch in memory for its crops, and `encode_box_tensors` no longer
+  copies the crops of all boxes at once for BGR images.
+- Boxes are also encoded whole with image processors that stretch images to more than they keep of them.
+- Vision Transformers only keep the hidden states of the requested layers, with transformers 5.24 or later, and CLIP-ReID
+  with any; both kept those of every layer.
+- `TextEncoder` raises `TypeError` for a single string, whose characters it embedded one by one.
+- Images without pixels raise a `ValueError` that says so, instead of a `RuntimeError` about shapes.
+- `image-encode` names the file it cannot read; it printed the number of the error, such as `2`.
+
+## [0.5.0] - 2026-12-28
+
+Needs ImageTools 0.2.1.
+
+### Added
+
+- `EncoderSettings.is_box_shown_whole`, on by default, and `ImageFeatures.select`, which takes the features of some
+  images.
+
+### Fixed
+
+- `encode_boxes` and `encode_box_tensors` encode boxes whole with CLIP, DINOv2, ResNet and ConvNeXt, whose preprocessing
+  keeps only the center of an image: of a person three times as tall as wide, a third or less. Features of boxes differ
+  from those of 0.4.0 for these models; `is_box_shown_whole: false` gives the former ones.
+- `encode_boxes` crops on the host, one image at a time, and only puts the crops of one mini-batch on the device. It
+  padded all images to the largest and held them there at once.
+- `encode_boxes` and `encode_box_tensors` raise `IndexError` for a negative image index, which encoded the box in the
+  images counted from the last.
 
 ## [0.4.0] - 2026-12-28
 

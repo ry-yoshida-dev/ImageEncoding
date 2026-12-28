@@ -23,6 +23,10 @@ class EncoderSettings:
         export was made from.
     features : FeatureSettings
         Which features to return, baked into the image encoder.
+    is_box_shown_whole : bool
+        Whether ``encode_boxes`` and ``encode_box_tensors`` fit a box, with margins, into the center of an image where
+        the preprocessing of the checkpoint keeps only that, as for CLIP, DINOv2, ResNet and ConvNeXt. If False, the
+        ends of a long box are cut off, as those of an image are.
     execution : RuntimeSettings
         How the encoder runs, whatever the model: device, precision, images per forward pass, and PyTorch, ONNX Runtime
         or Triton.
@@ -31,4 +35,5 @@ class EncoderSettings:
     backend: EncoderBackend
     weights: WeightsSettings
     features: FeatureSettings = field(default_factory=FeatureSettings)
+    is_box_shown_whole: bool = True
     execution: RuntimeSettings = field(default_factory=RuntimeSettings)

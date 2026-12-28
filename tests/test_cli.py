@@ -73,3 +73,10 @@ def test_lists_presets() -> None:
 def test_refuses_invalid_arguments(arguments: list[str], tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         EncodeCommand.run([*arguments, "--output-directory", str(tmp_path)], io.StringIO(), io.StringIO())
+
+
+def test_names_the_file_it_cannot_read(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    arguments: list[str] = ["--config", str(tmp_path / "missing.yaml"), "--texts", "cat"]
+    with pytest.raises(SystemExit):
+        EncodeCommand.run([*arguments, "--output-directory", str(tmp_path)], io.StringIO(), io.StringIO())
+    assert "missing.yaml" in capsys.readouterr().err.splitlines()[-1]

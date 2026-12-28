@@ -1,6 +1,5 @@
 import argparse
 import sys
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -106,7 +105,8 @@ class EncodeCommand:
             if namespace.texts and not checkpoint_loader.IS_JOINT_SPACE_INCLUDED:
                 raise ValueError(f"--texts needs a backend with a text model; {settings.backend} has none.")
         except (OSError, KeyError, TypeError, ValueError) as error:
-            parser.error(str(error.args[0]) if error.args else repr(error))
+            # A KeyError quotes its message, and the first argument of an OSError may be the number of the error.
+            parser.error(str(error.args[0]) if isinstance(error, KeyError) and error.args else str(error))
         output_directory: Path = namespace.output_directory
         output_directory.mkdir(parents=True, exist_ok=True)
         hub_cache_directory: Path | None = namespace.hub_cache_directory
@@ -243,10 +243,7 @@ class EncodeCommand:
 
     @classmethod
     def _validate_output_names(cls, image_paths: list[str]) -> None:
-        stem_counts: Counter[str] = Counter(Path(path).stem for path in image_paths)
-        repeated_stems: list[str] = sorted(stem for stem, count in stem_counts.items() if count > 1)
-        if repeated_stems:
-            raise ValueError(f"images would overwrite each other's output, sharing the names {repeated_stems}.")
+        ImageIterator.check_distinct_stems(image_paths)
         texts_stem: str = Path(cls.TEXT_FILE).stem
-        if texts_stem in stem_counts:
+        if texts_stem in {Path(path).stem for path in image_paths}:
             raise ValueError(f"an image named {texts_stem!r} would collide with {cls.TEXT_FILE}.")

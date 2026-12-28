@@ -1,4 +1,5 @@
 import pickle
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,8 @@ from image_encoding import (
     ImageFeatures,
 )
 from image_encoding.backends.cnn.osnet_ain.weights import OSNET_AIN_WEIGHTS
+from image_encoding.backends.vit.clip_reid.model import ClipReidImageModel
+from image_encoding.results import TensorLayout
 
 CROP_SIZES: tuple[tuple[int, int], ...] = ((60, 150), (128, 256), (31, 47))
 
@@ -101,6 +104,27 @@ def test_clip_reid_returns_what_the_authors_evaluate(tmp_path: Path) -> None:
     assert_close(features.local_feature_map, last[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
     assert_close(features.layer(11).local_feature_map, normalized[:, 1:].transpose(1, 2).reshape(3, 128, 16, 8), 1e-5)
     assert_close(pixels, _reference_pixels(images, [0.5] * 3, [0.5] * 3), 1.01 / 255 / 0.5)
+
+
+def test_clip_reid_keeps_only_requested_layers() -> None:
+    state: dict[str, torch.Tensor] = {
+        f"image_encoder.{name}": values for name, values in clip_reid_vision_transformer().state_dict().items()
+    }
+    layout: TensorLayout = EncoderBackend.CLIP_REID.checkpoint_loader.layout(FeatureSettings(layers=(3,)))
+    model: ClipReidImageModel = ClipReidImageModel.from_state(state, layout)
+    outputs: list[weakref.ref[torch.Tensor]] = []
+    alive: list[int] = []
+
+    def record(_: torch.nn.Module, __: object, output: torch.Tensor) -> None:
+        alive[:] = [layer for layer, tokens in enumerate(outputs, start=1) if tokens() is not None]
+        outputs.append(weakref.ref(output))
+
+    for block in model.transformer["resblocks"].children():
+        block.register_forward_hook(record)
+    with torch.inference_mode():
+        model.eval()(torch.zeros(1, 3, 256, 128))
+    # The input of the last block is that of layer 11.
+    assert alive == [3, 11]
 
 
 def test_refuses_checkpoints_it_cannot_run(tmp_path: Path) -> None:

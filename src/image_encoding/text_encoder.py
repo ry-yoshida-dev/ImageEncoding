@@ -96,6 +96,8 @@ class TextEncoder:
 
         Raises
         ------
+        TypeError
+            If ``texts`` is one string, whose characters would be embedded one by one.
         ValueError
             If ``texts`` is empty, ``batch_size`` is not positive, or a text is too long and not truncated.
         """
@@ -137,9 +139,13 @@ class TextEncoder:
 
         Raises
         ------
+        TypeError
+            If ``texts`` is one string, whose characters would be embedded one by one.
         ValueError
             If ``texts`` is empty, ``batch_size`` is not positive, or a text is too long and not truncated.
         """
+        if isinstance(texts, str):
+            raise TypeError(f"texts must be a sequence of strings. got the string {texts!r}")
         if not texts:
             raise ValueError("texts must not be empty.")
         if batch_size <= 0:

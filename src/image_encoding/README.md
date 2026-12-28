@@ -15,6 +15,7 @@
 | [presets.py](./presets.py) | `ENCODER_PRESETS`, the packaged presets by name. |
 | [results/](./results/README.md) | What encoding images returns: `ImageFeatures`, and the features of one layer per family of models. |
 | [backends/](./backends/README.md) | The models: CNNs and Vision Transformers. |
+| [preprocessing/](./preprocessing/README.md) | What is done to images before the image processor of a checkpoint, or in place of its steps. |
 | [loading/](./loading/README.md) | Loading the weights of a model, as far as it is the same for every backend, and the base classes of the models. |
 | [export/](./export/README.md) | Exports to ONNX, for ONNX Runtime and Triton. |
 | [config/](./config/README.md) | YAML presets. |

@@ -125,10 +125,12 @@ class ClipReidImageModel(TokenImageModel):
         patches: torch.Tensor = self.conv1(inputs["pixel_values"]).flatten(start_dim=2).transpose(1, 2)
         class_tokens: torch.Tensor = self.class_embedding.expand(patches.shape[0], 1, -1)
         tokens: torch.Tensor = self.ln_pre(torch.cat([class_tokens, patches], dim=1) + self.positional_embedding)
-        states: list[torch.Tensor] = [tokens]
-        for block in self.transformer["resblocks"].children():
-            states.append(block(states[-1]))
-        return self._final_norm(states[-1]), tuple(states[layer] for layer in layers)
+        states: dict[int, torch.Tensor] = {0: tokens} if 0 in layers else {}
+        for layer, block in enumerate(self.transformer["resblocks"].children(), start=1):
+            tokens = block(tokens)
+            if layer in layers:
+                states[layer] = tokens
+        return self._final_norm(tokens), tuple(states[layer] for layer in layers)
 
     @override
     def _final_norm(self, tokens: torch.Tensor) -> torch.Tensor:
