@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Changed
 
 - **Breaking:** `ImageEncoder.license`, the license of the weights, always set, replaces `use_assessment`;
