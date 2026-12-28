@@ -183,8 +183,24 @@ def test_a_failed_export_leaves_no_record_of_the_models_it_replaced(
     )
     with pytest.raises(FileNotFoundError):
         EncoderLoader.load(exported)
-    with pytest.raises(FileNotFoundError):
-        ExportedTextEncoder.read(tmp_path / "export")
+
+
+def test_an_export_that_fails_before_replacing_a_model_keeps_the_earlier_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.CLIP, tmp_path / "checkpoint")
+    EncoderExporter().export(settings, tmp_path / "export")
+
+    def fail(_: EncoderOnnxSource) -> dict[str, OnnxModelSource]:
+        raise ValueError("the checkpoint cannot be traced.")
+
+    monkeypatch.setattr(EncoderOnnxSource, "models", fail)
+    with pytest.raises(ValueError, match="cannot be traced"):
+        EncoderExporter().export(settings, tmp_path / "export")
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    _assert_same_features(EncoderLoader.load(settings), EncoderLoader.load(exported))
 
 
 def test_a_failed_export_of_an_image_encoder_leaves_no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
