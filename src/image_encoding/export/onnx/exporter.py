@@ -65,7 +65,8 @@ class EncoderExporter:
         )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
         exporter: OnnxCheckpointExporter = targets.exporter(directory, settings.weights.name)
-        # The models of an earlier export are replaced one by one. Its text encoder must not stay on record meanwhile,
-        # nor after an export that fails or has none.
-        (directory / ExportedTextEncoder.FILE_NAME).unlink(missing_ok=True)
+        # The models of an earlier export are replaced one by one. They must not stay on record meanwhile, nor after an
+        # export that fails or has no text encoder.
+        for record in (ExportedImageEncoder, ExportedTextEncoder):
+            (directory / record.FILE_NAME).unlink(missing_ok=True)
         return exporter.export_checkpoint(source)
