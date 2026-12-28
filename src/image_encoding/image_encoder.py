@@ -9,7 +9,7 @@ import torch
 from array_type import BoolArray, Float32Array, FloatArray, IndexArray
 from geometry.planar import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, HighBitDepth, ImageBatch, ImageInput, PILImageContainer
-from image_tools import WholePixelCropper
+from image_tools import ImageSize, WholePixelCropper
 from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRuntime
 from license_kit import LicenseExpression
 from PIL import Image
@@ -17,7 +17,7 @@ from transformers import BaseImageProcessor, BatchFeature
 from transformers.processing_utils import ImagesKwargs
 
 from .loading import ImageModel, TextModel
-from .preprocessing import CenterCropFitter
+from .preprocessing import CenterCropFitter, ShortSideResize
 from .results import ImageFeatures, TensorLayout
 from .settings import EncoderSettings
 from .text_encoder import TextEncoder
@@ -121,6 +121,24 @@ class ImageEncoder:
             license=license,
         )
 
+    def check_image_size(self, image_size: ImageSize) -> None:
+        """
+        Refuse an image too elongated for the image processor, as all methods that encode whole images do.
+
+        Parameters
+        ----------
+        image_size : ImageSize
+            Size of an image.
+
+        Raises
+        ------
+        ValueError
+            If the image processor would resize the image to more than ``ShortSideResize.MAXIMUM_PIXELS``, which takes a
+            long side thousands of times the short one.
+        """
+        if self._short_side_resize is not None:
+            self._short_side_resize.check(image_size)
+
     def encode(self, image: ImageInput) -> ImageFeatures[Float32Array]:
         """
         Encode a single image.
@@ -154,11 +172,12 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If ``images`` is empty, or an image has no pixels or more than 8 bits per channel.
+            If ``images`` is empty, or an image has no pixels, more than 8 bits per channel or a size that
+            ``check_image_size`` refuses.
         """
         if not images:
             raise ValueError("images must contain at least one image.")
-        self._check_images(images)
+        self._check_whole_images(images)
         # Each mini-batch is copied to the host before the next runs, so the device holds the features of one.
         return ImageFeatures.concatenate([self._encode(chunk).cpu() for chunk in self._batches(images)]).to_numpy()
 
@@ -179,7 +198,7 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If an image has no pixels or more than 8 bits per channel.
+            If an image has no pixels, more than 8 bits per channel or a size that ``check_image_size`` refuses.
         """
         for chunk in self._batches(images):
             yield self._encode(chunk).to_numpy()
@@ -209,12 +228,12 @@ class ImageEncoder:
         TypeError
             If tensors and other images are mixed.
         ValueError
-            If ``images`` is empty, a tensor is not ``uint8`` of shape (3, H, W), or an image has no pixels or more than
-            8 bits per channel.
+            If ``images`` is empty, a tensor is not ``uint8`` of shape (3, H, W), or an image has no pixels, more than
+            8 bits per channel or a size that ``check_image_size`` refuses.
         """
         if len(images) == 0:
             raise ValueError("images must contain at least one image.")
-        self._check_images(list(images))
+        self._check_whole_images(list(images))
         return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images)])
 
     def encode_boxes(
@@ -245,7 +264,8 @@ class ImageEncoder:
         ------
         ValueError
             If there are no boxes, a coordinate is not a number, ``image_indices`` does not have one index per box, or
-            an image with a box has no pixels or more than 8 bits per channel.
+            an image with a box has no pixels or more than 8 bits per channel, or a box is cut like an image
+            (``is_box_shown_whole`` False) and has a size that ``check_image_size`` refuses.
         IndexError
             If an image index is negative or not below the number of images.
         """
@@ -296,7 +316,8 @@ class ImageEncoder:
         ------
         ValueError
             If there are no boxes, a coordinate is not a number, ``image_indices`` does not have one index per box, or
-            the images are neither RGB nor BGR.
+            the images are neither RGB nor BGR, or a box is cut like an image (``is_box_shown_whole`` False) and has a
+            size that ``check_image_size`` refuses.
         IndexError
             If an image index is negative or not below the number of images.
         """
@@ -344,18 +365,28 @@ class ImageEncoder:
         return CenterCropFitter.from_image_processor(self.image_processor)
 
     @cached_property
+    def _short_side_resize(self) -> ShortSideResize | None:
+        return ShortSideResize.from_image_processor(self.image_processor)
+
+    @cached_property
     def _layout(self) -> TensorLayout:
         return self.settings.backend.checkpoint_loader.layout(self.settings.features)
 
     def _batches(self, images: Iterable[torch.Tensor | ImageInput]) -> Iterator[list[Image.Image] | list[torch.Tensor]]:
         for chunk in batched(images, self.settings.execution.batch_size):
-            self._check_images(chunk)
+            self._check_whole_images(chunk)
             tensors: list[torch.Tensor] = [image for image in chunk if isinstance(image, torch.Tensor)]
             yield tensors or [
                 PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.RAISE).value
                 for image in chunk
                 if not isinstance(image, torch.Tensor)
             ]
+
+    def _check_whole_images(self, images: Sequence[torch.Tensor | ImageInput]) -> None:
+        self._check_images(images)
+        for image in images:
+            width, height = (image.shape[2], image.shape[1]) if isinstance(image, torch.Tensor) else image.size
+            self.check_image_size(ImageSize(width=width, height=height))
 
     @staticmethod
     def _check_images(images: Sequence[torch.Tensor | ImageInput]) -> None:
