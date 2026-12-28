@@ -7,6 +7,10 @@ the API.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+Needs ImageTools 0.2.0.
+
 ### Added
 
 - `ImageEncoder.encode_boxes` and `encode_box_tensors`, which encode boxes in images, cropped by ImageTools.
