@@ -5,8 +5,10 @@ from itertools import batched
 from typing import cast
 
 import torch
-from array_type import Float32Array
-from image_container import HighBitDepth, ImageInput, PILImageContainer
+from array_type import Float32Array, FloatArray, IndexArray
+from geometry.planar import Boxes2D
+from image_container import ChannelOrder, HighBitDepth, ImageBatch, ImageInput, PILImageContainer
+from image_tools import WholePixelCropper
 from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRuntime
 from license_kit import LicenseExpression
 from PIL import Image
@@ -25,6 +27,7 @@ class ImageEncoder:
 
     The image processor of the checkpoint resizes and normalizes the images, on the device of the model, so any
     sizes may be mixed. ``encode_images`` returns NumPy arrays; ``encode_tensors`` leaves the features on the device.
+    ``encode_boxes`` and ``encode_box_tensors`` do the same for boxes in images.
 
     Attributes
     ----------
@@ -208,6 +211,80 @@ class ImageEncoder:
         if len(images) == 0:
             raise ValueError("images must contain at least one image.")
         return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images)])
+
+    def encode_boxes(
+        self, images: Sequence[ImageInput], boxes: Boxes2D[FloatArray], image_indices: IndexArray
+    ) -> ImageFeatures[Float32Array]:
+        """
+        Encode what boxes in images show into NumPy features, processed in mini-batches.
+
+        Parameters
+        ----------
+        images : Sequence[ImageInput]
+            PIL images of any 8-bit mode, or ``image_container`` containers, of any size.
+        boxes : Boxes2D[FloatArray]
+            Boxes of all images in any format, in image pixels, shape (N, 4).
+        image_indices : IndexArray
+            Position in ``images`` of the image of each box, shape (N,).
+
+        Returns
+        -------
+        ImageFeatures[Float32Array]
+            Features of each box, in box order. A box is encoded with every pixel it touches; one that shows no part of
+            its image keeps its row, with the features of the nearest pixel.
+
+        Raises
+        ------
+        ValueError
+            If there are no boxes, ``image_indices`` does not have one index per box, or an image has more than 8 bits
+            per channel.
+        """
+        batch: ImageBatch = ImageBatch.from_inputs(
+            images, device=self.model.tensor_device, high_bit_depth=HighBitDepth.RAISE
+        )
+        crops: list[torch.Tensor] = self._crop(
+            batch, Boxes2D(torch.tensor(boxes.value), boxes.box_format), torch.tensor(image_indices)
+        )
+        return ImageFeatures.concatenate([self._encode(chunk).cpu() for chunk in self._batches(crops)]).to_numpy()
+
+    def encode_box_tensors(
+        self, images: ImageBatch, boxes: Boxes2D[torch.Tensor], image_indices: torch.Tensor
+    ) -> ImageFeatures[torch.Tensor]:
+        """
+        Encode what boxes in images show, keeping images and features on the device of the model.
+
+        The host waits for the device once, for the corners of all boxes.
+
+        Parameters
+        ----------
+        images : ImageBatch
+            Images of any sizes in RGB or BGR order.
+        boxes : Boxes2D[torch.Tensor]
+            Boxes of all images in any format, in image pixels, shape (N, 4).
+        image_indices : torch.Tensor
+            ``int64`` image of each box, shape (N,), on the device of the boxes.
+
+        Returns
+        -------
+        ImageFeatures[torch.Tensor]
+            Float32 features of each box, in box order, as ``encode_boxes`` describes them.
+
+        Raises
+        ------
+        ValueError
+            If there are no boxes, ``image_indices`` does not have one index per box, or the images are neither RGB nor
+            BGR.
+        """
+        return self.encode_tensors(self._crop(images, boxes, image_indices))
+
+    @staticmethod
+    def _crop(images: ImageBatch, boxes: Boxes2D[torch.Tensor], image_indices: torch.Tensor) -> list[torch.Tensor]:
+        if images.channel_order not in (ChannelOrder.RGB, ChannelOrder.BGR):
+            raise ValueError(f"the channel order must be rgb or bgr. got {images.channel_order.value}")
+        if len(boxes) == 0:
+            raise ValueError("boxes must contain at least one box.")
+        crops: list[torch.Tensor] = WholePixelCropper.crop(images, boxes, image_indices)
+        return crops if images.channel_order is ChannelOrder.RGB else [crop.flip(0) for crop in crops]
 
     @cached_property
     def _layout(self) -> TensorLayout:

@@ -7,6 +7,10 @@ the API.
 
 ## [Unreleased]
 
+### Added
+
+- `ImageEncoder.encode_boxes` and `encode_box_tensors`, which encode boxes in images, cropped by ImageTools.
+
 ## [0.3.0] - 2026-12-28
 
 Needs InferenceEngine 0.6.0.
