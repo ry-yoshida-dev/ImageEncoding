@@ -1,5 +1,5 @@
 from inference_engine import RuntimeKind
-from license_kit import UseAssessment
+from license_kit import LicenseExpression
 from model_downloader import ModelDownloader
 
 from .export import EncoderExportLoader
@@ -34,8 +34,7 @@ class EncoderLoader:
         Returns
         -------
         ImageEncoder
-            Loaded encoder, whose ``use_assessment`` holds the requirements (attribution, notices) the use brings into
-            effect when the downloader has a use policy.
+            Loaded encoder.
 
         Raises
         ------
@@ -51,15 +50,13 @@ class EncoderLoader:
         """
         downloader: ModelDownloader = ModelDownloader() if model_downloader is None else model_downloader
         checkpoint_loader: type[CheckpointLoader] = settings.backend.checkpoint_loader
-        checkpoint_loader.check(settings.weights, settings.features)
+        checkpoint_loader.check(settings.features)
         match settings.execution.runtime:
             case RuntimeKind.PYTORCH:
-                use_assessment: UseAssessment | None = downloader.assess(
-                    checkpoint_loader.WEIGHTS, settings.weights.name, licensing=settings.weights.license
-                )
+                license: LicenseExpression = downloader.check_use(checkpoint_loader.WEIGHTS, settings.weights)
                 image_model, image_processor, text_model = checkpoint_loader.load(
                     settings.weights, settings.features, downloader
                 )
-                return ImageEncoder.from_models(settings, image_model, image_processor, text_model, use_assessment)
+                return ImageEncoder.from_models(settings, image_model, image_processor, text_model, license)
             case RuntimeKind.ONNX | RuntimeKind.TRITON:
                 return EncoderExportLoader.load(settings, downloader)

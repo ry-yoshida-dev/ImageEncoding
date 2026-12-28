@@ -55,7 +55,7 @@ class EncoderExporter:
         """
         settings.execution.check_exportable()
         checkpoint_loader: type[CheckpointLoader] = settings.backend.checkpoint_loader
-        checkpoint_loader.check(settings.weights, settings.features)
+        checkpoint_loader.check(settings.features)
         image_model, image_processor, text_model = checkpoint_loader.load(
             settings.weights, settings.features, ModelDownloader() if model_downloader is None else model_downloader
         )

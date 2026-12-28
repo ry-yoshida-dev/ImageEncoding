@@ -16,7 +16,7 @@ from .results import (
     LayerFeatures,
     PatchTokenFeatures,
 )
-from .settings import EncoderSettings, FeatureSettings, WeightsSettings
+from .settings import EncoderSettings, FeatureSettings
 from .text_encoder import TextEncoder
 
 __all__ = [
@@ -34,5 +34,4 @@ __all__ = [
     "LayerFeatures",
     "PatchTokenFeatures",
     "TextEncoder",
-    "WeightsSettings",
 ]

@@ -8,9 +8,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import DatasetTerms, License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_VIT: TransformersPublisher = TransformersPublisher(
+_VIT: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="google",
     origin=WorkOrigin(
         authors="Alexey Dosovitskiy et al., Google Research",

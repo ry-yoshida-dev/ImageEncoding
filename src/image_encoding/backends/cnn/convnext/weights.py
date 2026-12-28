@@ -7,9 +7,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import DatasetTerms, License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_CONVNEXT: TransformersPublisher = TransformersPublisher(
+_CONVNEXT: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="facebook",
     origin=WorkOrigin(
         authors="Zhuang Liu et al., Meta AI",
@@ -19,7 +19,7 @@ _CONVNEXT: TransformersPublisher = TransformersPublisher(
     weights_license=License.APACHE_2_0,
 )
 
-_CONVNEXT_V2: TransformersPublisher = TransformersPublisher(
+_CONVNEXT_V2: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="facebook",
     origin=WorkOrigin(
         authors="Sanghyun Woo et al., Meta AI",

@@ -66,7 +66,7 @@ def test_osnet_ain_weights_fit_the_reference() -> None:
     images: list[Image.Image] = random_images((60, 150), (128, 256))
     reference: torch.nn.Module = osnet_ain()
     state: dict[str, torch.Tensor] = StateDictLoader(is_legacy_format_allowed=True).load(
-        ModelDownloader().resolve(OSNET_AIN_WEIGHTS, settings.weights.name).path
+        ModelDownloader().resolve(OSNET_AIN_WEIGHTS, settings.weights).path
     )
     # The published classifier tells the identities of MSMT17 apart, the reference a few; neither is evaluated.
     reference.load_state_dict(

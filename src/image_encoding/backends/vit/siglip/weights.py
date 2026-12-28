@@ -7,9 +7,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_SIGLIP: TransformersPublisher = TransformersPublisher(
+_SIGLIP: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="google",
     origin=WorkOrigin(
         authors="Xiaohua Zhai et al., Google DeepMind",
@@ -19,7 +19,7 @@ _SIGLIP: TransformersPublisher = TransformersPublisher(
     weights_license=License.APACHE_2_0,
 )
 
-_SIGLIP_2: TransformersPublisher = TransformersPublisher(
+_SIGLIP_2: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="google",
     origin=WorkOrigin(
         authors="Michael Tschannen et al., Google DeepMind",
@@ -152,6 +152,171 @@ SIGLIP_WEIGHTS: ModelCatalog = ModelCatalog(
                     path=TransformersFile.TOKENIZER_CONFIG,
                     sha256="14afe629fe4959b9e0d51e1852b8d9f7ad074f90a1a7125a4fcdd17f06e78fc8",
                     size_bytes=47164,
+                ),
+            ),
+        ),
+        _SIGLIP.weights(
+            "siglip-large-patch16-384",
+            "ce005573a40965dfd21fd937fbdeeebf2439fc35",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="ab804d2c2c631159f65afa1de27787c5dba90cbfa189f26404de1944d50a18a2",
+                    size_bytes=2610010520,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="ddefe38fdfe333d5dbb7d56a247bdc6fe84dbcdb4eafd2f462e05e9b13c532bc",
+                    size_bytes=554,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="f59da2f87c3cd079bd4f8f3037e81b277c60c498e279a8020331f67a5a3157e8",
+                    size_bytes=368,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.SENTENCEPIECE,
+                    sha256="1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec",
+                    size_bytes=798330,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER_CONFIG,
+                    sha256="d6423dae508cc3a129d22ea443841c111832a1a73125b8f25ea8736951698bcb",
+                    size_bytes=711,
+                ),
+            ),
+        ),
+        _SIGLIP_2.weights(
+            "siglip2-large-patch16-384",
+            "1b426889ea62b5a72bf9839009a1b184bfc9c178",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="11bdb3cf00c4dc4f87e437c9c75087ca16fa21aea437b3576c103670ee3c73be",
+                    size_bytes=3527515080,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="7859ae71a2316c7104f9f64f8cf500ebaa53a7eb315ff28463422e18ce954721",
+                    size_bytes=537,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="fb2817d3523ca3b666c859f15320c7138416bc38ffc515e2963f78c868c51c90",
+                    size_bytes=394,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER,
+                    sha256="cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
+                    size_bytes=34363039,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER_CONFIG,
+                    sha256="14afe629fe4959b9e0d51e1852b8d9f7ad074f90a1a7125a4fcdd17f06e78fc8",
+                    size_bytes=47164,
+                ),
+            ),
+        ),
+        _SIGLIP_2.weights(
+            "siglip2-giant-opt-patch16-384",
+            "a713301b217d38485fb2204c808367d10bc3cc40",
+            (
+                SnapshotFile(
+                    path="model-00001-of-00002.safetensors",
+                    sha256="9f6da5ad2e3178b0c1197b740c9ffefee0bc733ee8759095a5ea8c4c845a3f4e",
+                    size_bytes=4994453512,
+                ),
+                SnapshotFile(
+                    path="model-00002-of-00002.safetensors",
+                    sha256="06e64949dd7cafc4d278723533e2591145ae8e5616d2c0c5d8458de25ceede34",
+                    size_bytes=2493222896,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS_INDEX,
+                    sha256="3766cd1194767496943ae5deb6add8c994b41158c69e6c13d4037cbaf8a4e118",
+                    size_bytes=101251,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="04d69dffcd86c212b5433f791ac685a54a951c00da5ed556e968f10aa101f663",
+                    size_bytes=537,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="fb2817d3523ca3b666c859f15320c7138416bc38ffc515e2963f78c868c51c90",
+                    size_bytes=394,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER,
+                    sha256="cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
+                    size_bytes=34363039,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER_CONFIG,
+                    sha256="14afe629fe4959b9e0d51e1852b8d9f7ad074f90a1a7125a4fcdd17f06e78fc8",
+                    size_bytes=47164,
+                ),
+            ),
+        ),
+        _SIGLIP_2.weights(
+            "siglip2-base-patch16-naflex",
+            "b53b807d3a2d5e2b3911292f2d69e5341cdc064c",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="ac5f28bbdf92c0c1696ccbd3ce716426049cd67ad8045b66d0d938b0f9c8bbec",
+                    size_bytes=1500985224,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="c0b8c2e7f0527b0bea1b1d9abe0381c0f294352df92439c54590b8420e539118",
+                    size_bytes=329,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="1125703e5446d5b6ff4d5893a33bac128cdd21dc12e3dad2469a648fb0ae3bf7",
+                    size_bytes=393,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER,
+                    sha256="58a1696e79c9d97937389ed116f552a15c84811d7b8023918b86f4bc5775b1b0",
+                    size_bytes=34356304,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER_CONFIG,
+                    sha256="d2343400f0f86133053325951b696df8fd0f53a007cf6a546e6c2b4361344f47",
+                    size_bytes=40160,
+                ),
+            ),
+        ),
+        _SIGLIP_2.weights(
+            "siglip2-so400m-patch16-naflex",
+            "cc24074f717b612951c2dead130904ab9b65a81e",
+            (
+                SnapshotFile(
+                    path=TransformersFile.WEIGHTS,
+                    sha256="11a61a2068800d5f4f35cb041c1fea25de86ce87725e4c97a9ed046d0b22c076",
+                    size_bytes=4542792928,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.CONFIG,
+                    sha256="c633ddede50ec15d5818e04325bc4a5ac47c2762194a02486baee7d2a3a3dbc5",
+                    size_bytes=590,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.IMAGE_PROCESSOR,
+                    sha256="1125703e5446d5b6ff4d5893a33bac128cdd21dc12e3dad2469a648fb0ae3bf7",
+                    size_bytes=393,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER,
+                    sha256="58a1696e79c9d97937389ed116f552a15c84811d7b8023918b86f4bc5775b1b0",
+                    size_bytes=34356304,
+                ),
+                SnapshotFile(
+                    path=TransformersFile.TOKENIZER_CONFIG,
+                    sha256="d2343400f0f86133053325951b696df8fd0f53a007cf6a546e6c2b4361344f47",
+                    size_bytes=40160,
                 ),
             ),
         ),

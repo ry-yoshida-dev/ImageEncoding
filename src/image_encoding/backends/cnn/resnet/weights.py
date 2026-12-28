@@ -7,9 +7,9 @@ Pinned to the commits read in December 2026, with the files ``from_pretrained`` 
 """
 
 from license_kit import DatasetTerms, License, WorkOrigin
-from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersPublisher
+from model_downloader import ModelCatalog, SnapshotFile, TransformersFile, TransformersWeightsFactory
 
-_RESNET: TransformersPublisher = TransformersPublisher(
+_RESNET: TransformersWeightsFactory = TransformersWeightsFactory(
     owner="microsoft",
     origin=WorkOrigin(
         authors="Kaiming He et al., Microsoft Research",

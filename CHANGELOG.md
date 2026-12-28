@@ -7,15 +7,17 @@ the API.
 
 ## [Unreleased]
 
-### Added
-
-- `ImageEncoder.encode_tensors(images, batch_size=...)`: the most images per forward pass, instead of
-  `execution.batch_size`, as `TextEncoder` takes.
+## [0.2.0] - 2026-12-28
 
 ### Changed
 
+- **Breaking:** `ImageEncoder.license`, the license of the weights, always set, replaces `use_assessment`;
+  `license_kit.UseAssessment.of(encoder.license, use)` gives the requirements of a use.
+- The OpenCLIP, MetaCLIP, MetaCLIP 2 and DFN checkpoints, and five more of SigLIP, are pinned and declare their license.
+- `weights` is the `WeightsSettings` of ModelDownloader, imported from `model_downloader`.
 - **Breaking:** `EncoderSettings.build(downloader)` is `EncoderLoader.load(settings, downloader)`, and `EncoderSettings` only holds
   values: `tensor_layout` is gone, and an option the backend would ignore is refused on loading.
+- **Breaking:** `ImageEncoder` and `TextEncoder` are dataclasses built by keyword.
 - **Breaking:** `is_resized_on_cpu` is removed: images are resized and normalized on the device of the model. On a GPU, features
   differ slightly from those of a CPU, because resized pixels are rounded differently.
 - **Breaking:** every backend is one model series, under the family of the series, and `backend`, its parameter dataclass
@@ -82,11 +84,12 @@ the API.
 - **Breaking:** `FeatureOutput` and `FeatureKind` are gone: model outputs go by their names, such as
   `layer_3_patch_tokens`. `to_outputs` and `from_outputs` are `to_model_tensors` and `from_model_tensors`.
 - **Breaking:** exported image encoders record these settings and return these arrays, so every export must be made again.
+- **Breaking:** the `runtime` of `TextEncoder.from_model` is `placement`, a `TorchDevicePlacement`, as `inference-engine` now
+  names its `TorchRuntime`.
 
-### Fixed
-
-- Person re-identification checkpoints that are not pinned and were saved in the format before PyTorch 1.6 are refused
-  with every PyTorch version, not only since 2.16. With PyTorch before 2.16, this needs a ModelLoader newer than 0.1.0.
+  | Before | Now |
+  | ------ | --- |
+  | `TextEncoder.from_model(model, runtime=TorchRuntime(...))` | `TextEncoder.from_model(model, placement=TorchDevicePlacement(...))` |
 
 ## [0.1.0] - 2026-12-27
 

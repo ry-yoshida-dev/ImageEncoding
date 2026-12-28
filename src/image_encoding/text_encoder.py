@@ -1,14 +1,16 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import cast
 
 import torch
 from array_type import Float32Array
-from inference_engine import ModelRuntime, TorchModelRuntime, TorchRuntime
+from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRuntime
 from transformers import BatchEncoding, PreTrainedTokenizerBase
 
 from .loading import TextModel
 
 
+@dataclass(frozen=True, eq=False, kw_only=True)
 class TextEncoder:
     """
     Embeds texts into the joint image-text space of a CLIP or SigLIP checkpoint, on any runtime, where they compare
@@ -18,49 +20,29 @@ class TextEncoder:
 
     Attributes
     ----------
+    tokenizer : PreTrainedTokenizerBase
+        Tokenizer of the checkpoint.
+    model : ModelRuntime
+        Model from tokenizer arrays to unnormalized embeddings.
     logit_scale : float
         Learned factor of cosine similarities between images and texts, already exponentiated.
     logit_bias : float
         Learned offset of the scaled similarities; ``0.0`` for CLIP.
     token_limit : int
-        Most tokens of a text, special tokens included.
+        Text positions of the model, which every text is padded to: the most tokens of a text, special tokens included.
+    is_lowercased : bool
+        Whether the model was trained on lowercased texts.
     """
 
-    def __init__(
-        self,
-        tokenizer: PreTrainedTokenizerBase,
-        model: ModelRuntime,
-        *,
-        logit_scale: float,
-        logit_bias: float,
-        token_limit: int,
-        is_lowercased: bool,
-    ) -> None:
-        """
-        Parameters
-        ----------
-        tokenizer : PreTrainedTokenizerBase
-            Tokenizer of the checkpoint.
-        model : ModelRuntime
-            Model from tokenizer arrays to unnormalized embeddings.
-        logit_scale : float
-            Learned factor of cosine similarities between images and texts, already exponentiated.
-        logit_bias : float
-            Learned offset of the scaled similarities; ``0.0`` for CLIP.
-        token_limit : int
-            Text positions of the model, which every text is padded to.
-        is_lowercased : bool
-            Whether the model was trained on lowercased texts.
-        """
-        self.logit_scale: float = logit_scale
-        self.logit_bias: float = logit_bias
-        self.token_limit: int = token_limit
-        self._tokenizer: PreTrainedTokenizerBase = tokenizer
-        self._model: ModelRuntime = model
-        self._is_lowercased: bool = is_lowercased
+    tokenizer: PreTrainedTokenizerBase
+    model: ModelRuntime
+    logit_scale: float
+    logit_bias: float
+    token_limit: int
+    is_lowercased: bool
 
     @classmethod
-    def from_model(cls, model: TextModel, runtime: TorchRuntime) -> "TextEncoder":
+    def from_model(cls, model: TextModel, placement: TorchDevicePlacement) -> "TextEncoder":
         """
         Run a loaded text model with PyTorch.
 
@@ -68,7 +50,7 @@ class TextEncoder:
         ----------
         model : TextModel
             Text model of the checkpoint, moved in place.
-        runtime : TorchRuntime
+        placement : TorchDevicePlacement
             Device and precision to run on.
 
         Returns
@@ -77,8 +59,8 @@ class TextEncoder:
             Encoder of the model.
         """
         return cls(
-            model.tokenizer,
-            TorchModelRuntime(model, runtime, model.INPUT_NAMES, [TextModel.OUTPUT_NAME]),
+            tokenizer=model.tokenizer,
+            model=TorchModelRuntime(model, placement, model.INPUT_NAMES, [TextModel.OUTPUT_NAME]),
             logit_scale=model.logit_scale,
             logit_bias=model.logit_bias,
             token_limit=model.token_limit,
@@ -162,7 +144,7 @@ class TextEncoder:
             raise ValueError("texts must not be empty.")
         if batch_size <= 0:
             raise ValueError(f"batch_size must be positive. got {batch_size}")
-        prepared: list[str] = [text.lower() for text in texts] if self._is_lowercased else list(texts)
+        prepared: list[str] = [text.lower() for text in texts] if self.is_lowercased else list(texts)
         if not is_truncated:
             self._check_lengths(prepared, texts)
         embeddings: torch.Tensor = torch.cat(
@@ -171,7 +153,7 @@ class TextEncoder:
         return torch.nn.functional.normalize(embeddings, dim=-1) if is_l2_normalized else embeddings
 
     def _check_lengths(self, prepared: list[str], texts: Sequence[str]) -> None:
-        encoding: BatchEncoding = self._tokenizer(prepared)
+        encoding: BatchEncoding = self.tokenizer(prepared)
         token_ids: list[list[int]] = cast(list[list[int]], encoding["input_ids"])
         lengths: list[int] = [len(ids) for ids in token_ids]
         longest: int = max(range(len(texts)), key=lengths.__getitem__)
@@ -181,10 +163,10 @@ class TextEncoder:
             )
 
     def _encode_batch(self, texts: list[str]) -> torch.Tensor:
-        encoding: BatchEncoding = self._tokenizer(
+        encoding: BatchEncoding = self.tokenizer(
             texts, padding="max_length", max_length=self.token_limit, truncation=True, return_tensors="pt"
         )
-        outputs: dict[str, torch.Tensor] = self._model.run_tensors(
-            self._model.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
+        outputs: dict[str, torch.Tensor] = self.model.run_tensors(
+            self.model.select_inputs(cast(Mapping[str, torch.Tensor], encoding))
         )
         return outputs[TextModel.OUTPUT_NAME].float()
