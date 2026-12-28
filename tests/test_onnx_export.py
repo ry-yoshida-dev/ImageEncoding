@@ -8,7 +8,15 @@ import pytest
 import torch
 from array_type import Float32Array, Float64Array
 from geometry.planar import Box2DFormat, Boxes2D
-from inference_engine import Device, OnnxExportSettings, RuntimeKind, RuntimeSettings, TritonProtocol
+from inference_engine import (
+    Device,
+    OnnxCheckpointExporter,
+    OnnxExportSettings,
+    OnnxModelSource,
+    RuntimeKind,
+    RuntimeSettings,
+    TritonProtocol,
+)
 from inference_engine.testing import InProcessTritonServer
 from license_kit import License
 from model_downloader import WeightsSettings
@@ -152,6 +160,30 @@ def test_refuses_exports_made_with_other_settings(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="PYTORCH|pytorch"):
         EncoderExporter().export(exported, tmp_path / "again")
     EncoderLoader.load(replace(exported, weights=replace(exported.weights, license=License.MIT)))
+
+
+def test_a_failed_export_leaves_no_record_of_the_models_it_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.CLIP, tmp_path / "checkpoint")
+    EncoderExporter().export(settings, tmp_path / "export")
+    export_model = OnnxCheckpointExporter.export_model
+
+    def fail_at_the_text_encoder(exporter: OnnxCheckpointExporter, role: str, source: OnnxModelSource) -> str:
+        if role == ExportedTextEncoder.MODEL_NAME:
+            raise RuntimeError("the conversion failed.")
+        return export_model(exporter, role, source)
+
+    monkeypatch.setattr(OnnxCheckpointExporter, "export_model", fail_at_the_text_encoder)
+    with pytest.raises(RuntimeError, match="conversion failed"):
+        EncoderExporter().export(settings, tmp_path / "export")
+    exported: EncoderSettings = replace(
+        settings, weights=WeightsSettings(name=str(tmp_path / "export")), execution=ONNX_RUNTIME
+    )
+    with pytest.raises(FileNotFoundError):
+        EncoderLoader.load(exported)
+    with pytest.raises(FileNotFoundError):
+        ExportedTextEncoder.read(tmp_path / "export")
 
 
 def test_refuses_to_export_naflex(tmp_path: Path) -> None:
