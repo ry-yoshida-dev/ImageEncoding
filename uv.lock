@@ -1137,7 +1137,7 @@ requires-dist = [
     { name = "hydra-core", marker = "extra == 'dev'", specifier = ">=1.3" },
     { name = "image-container", specifier = ">=0.5.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "image-encoding", extras = ["onnx", "triton"], marker = "extra == 'dev'" },
-    { name = "image-tools", specifier = ">=0.2.1", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
+    { name = "image-tools", specifier = ">=0.3.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", extras = ["onnx"], marker = "extra == 'onnx'", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },
     { name = "inference-engine", extras = ["triton"], marker = "extra == 'triton'", specifier = ">=0.7.0", index = "https://ry-yoshida-dev.github.io/python-index/simple/" },

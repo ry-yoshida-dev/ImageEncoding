@@ -245,5 +245,6 @@ class EncodeCommand:
     def _validate_output_names(cls, image_paths: list[str]) -> None:
         ImageIterator.check_distinct_stems(image_paths)
         texts_stem: str = Path(cls.TEXT_FILE).stem
-        if texts_stem in {Path(path).stem for path in image_paths}:
+        # Regardless of case, as the usual file systems of macOS and Windows compare names.
+        if texts_stem in {Path(path).stem.casefold() for path in image_paths}:
             raise ValueError(f"an image named {texts_stem!r} would collide with {cls.TEXT_FILE}.")

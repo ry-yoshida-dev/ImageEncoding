@@ -6,8 +6,8 @@ from typing import cast
 
 import numpy as np
 import torch
-from array_type import Float32Array, FloatArray, IndexArray
-from geometry.planar import Boxes2D
+from array_type import BoolArray, Float32Array, FloatArray, IndexArray
+from geometry.planar import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, HighBitDepth, ImageBatch, ImageInput, PILImageContainer
 from image_tools import WholePixelCropper
 from inference_engine import ModelRuntime, TorchDevicePlacement, TorchModelRuntime
@@ -158,6 +158,7 @@ class ImageEncoder:
         """
         if not images:
             raise ValueError("images must contain at least one image.")
+        self._check_images(images)
         # Each mini-batch is copied to the host before the next runs, so the device holds the features of one.
         return ImageFeatures.concatenate([self._encode(chunk).cpu() for chunk in self._batches(images)]).to_numpy()
 
@@ -213,6 +214,7 @@ class ImageEncoder:
         """
         if len(images) == 0:
             raise ValueError("images must contain at least one image.")
+        self._check_images(list(images))
         return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images)])
 
     def encode_boxes(
@@ -242,8 +244,8 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If there are no boxes, ``image_indices`` does not have one index per box, or an image with a box has more
-            than 8 bits per channel.
+            If there are no boxes, a coordinate is not a number, ``image_indices`` does not have one index per box, or
+            an image with a box has no pixels or more than 8 bits per channel.
         IndexError
             If an image index is negative or not below the number of images.
         """
@@ -255,8 +257,14 @@ class ImageEncoder:
             raise IndexError(
                 f"image_indices must be from 0 to {len(images) - 1}. got {image_indices.min()} to {image_indices.max()}"
             )
+        # Checked for all boxes and images here, as they are cropped one image at a time between the mini-batches.
+        corners: FloatArray = boxes.to_format(Box2DFormat.XYXY)
+        is_nan: BoolArray = np.isnan(corners).any(axis=1)
+        if is_nan.any():
+            raise ValueError(f"boxes must be numbers. got nan in rows {np.flatnonzero(is_nan)}")
+        self._check_images([images[int(index)] for index in np.unique(image_indices)])
         by_image: IndexArray = np.argsort(image_indices, kind="stable")
-        crops: Iterator[torch.Tensor] = self._iter_crops(images, boxes, image_indices, by_image)
+        crops: Iterator[torch.Tensor] = self._iter_crops(images, corners, image_indices, by_image)
         features: ImageFeatures[torch.Tensor] = ImageFeatures.concatenate(
             [part.cpu() for part in self._iter_encode_crops(crops)]
         )
@@ -287,8 +295,8 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If there are no boxes, ``image_indices`` does not have one index per box, or the images are neither RGB nor
-            BGR.
+            If there are no boxes, a coordinate is not a number, ``image_indices`` does not have one index per box, or
+            the images are neither RGB nor BGR.
         IndexError
             If an image index is negative or not below the number of images.
         """
@@ -304,21 +312,19 @@ class ImageEncoder:
 
     def _iter_encode_crops(self, crops: Iterable[torch.Tensor]) -> Iterator[ImageFeatures[torch.Tensor]]:
         fitter: CenterCropFitter | None = self._box_fitter
-        device: torch.device = self.model.tensor_device
         # Crops are views of their images. They are copied, by fitting or as they are, so that a mini-batch of them does
-        # not keep all of its images in memory.
-        prepared: Iterator[torch.Tensor] = (
-            crop.contiguous() if fitter is None else fitter.fit(crop.to(device)) for crop in crops
-        )
+        # not keep all of its images in memory. Those on the host are fitted there, which is faster than uploading them
+        # at their own size.
+        prepared: Iterator[torch.Tensor] = (crop.contiguous() if fitter is None else fitter.fit(crop) for crop in crops)
         for chunk in self._batches(prepared):
             yield self._encode(chunk, is_fitted=fitter is not None)
 
     @staticmethod
     def _iter_crops(
-        images: Sequence[ImageInput], boxes: Boxes2D[FloatArray], image_indices: IndexArray, by_image: IndexArray
+        images: Sequence[ImageInput], corners: FloatArray, image_indices: IndexArray, by_image: IndexArray
     ) -> Iterator[torch.Tensor]:
         """
-        Crop the boxes in the order ``by_image``, which sorts them by image, converting each image once.
+        Crop the boxes of ``corners`` in the order ``by_image``, which sorts them by image, converting each image once.
         """
         starts: IndexArray = np.flatnonzero(np.diff(image_indices[by_image])) + 1
         for rows in np.split(by_image, starts):
@@ -327,7 +333,7 @@ class ImageEncoder:
             )
             yield from WholePixelCropper.crop(
                 image,
-                Boxes2D(torch.tensor(boxes.value[rows]), boxes.box_format),
+                Boxes2D(torch.tensor(corners[rows]), Box2DFormat.XYXY),
                 torch.zeros(len(rows), dtype=torch.int64),
             )
 
@@ -343,25 +349,32 @@ class ImageEncoder:
 
     def _batches(self, images: Iterable[torch.Tensor | ImageInput]) -> Iterator[list[Image.Image] | list[torch.Tensor]]:
         for chunk in batched(images, self.settings.execution.batch_size):
+            self._check_images(chunk)
             tensors: list[torch.Tensor] = [image for image in chunk if isinstance(image, torch.Tensor)]
-            if not tensors:
-                yield [self._pil_image(image) for image in chunk if not isinstance(image, torch.Tensor)]
-                continue
-            if len(tensors) != len(chunk):
-                raise TypeError("images must be all tensors or none.")
-            for tensor in tensors:
-                if tensor.ndim != 3 or tensor.shape[0] != 3 or tensor.numel() == 0 or tensor.dtype != torch.uint8:
-                    raise ValueError(
-                        f"image tensors must be uint8 of shape (3, H, W). got {tensor.dtype} {tuple(tensor.shape)}"
-                    )
-            yield tensors
+            yield tensors or [
+                PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.RAISE).value
+                for image in chunk
+                if not isinstance(image, torch.Tensor)
+            ]
 
     @staticmethod
-    def _pil_image(image: ImageInput) -> Image.Image:
-        converted: Image.Image = PILImageContainer.from_input(image, high_bit_depth=HighBitDepth.RAISE).value
-        if 0 in converted.size:
-            raise ValueError(f"images must have pixels. got the size {converted.size}")
-        return converted
+    def _check_images(images: Sequence[torch.Tensor | ImageInput]) -> None:
+        """
+        Refuse images that cannot be encoded, by their types and sizes alone, without reading pixels.
+        """
+        if len({isinstance(image, torch.Tensor) for image in images}) > 1:
+            raise TypeError("images must be all tensors or none.")
+        for image in images:
+            if isinstance(image, torch.Tensor):
+                if image.ndim != 3 or image.shape[0] != 3 or image.numel() == 0 or image.dtype != torch.uint8:
+                    raise ValueError(
+                        f"image tensors must be uint8 of shape (3, H, W). got {image.dtype} {tuple(image.shape)}"
+                    )
+                continue
+            if 0 in image.size:
+                raise ValueError(f"images must have pixels. got the size {image.size}")
+            if isinstance(image, Image.Image) and HighBitDepth.is_high_bit_depth(image):
+                raise ValueError(f"images must have 8 bits per channel. got the mode {image.mode}")
 
     def _encode(
         self, images: list[Image.Image] | list[torch.Tensor], *, is_fitted: bool = False

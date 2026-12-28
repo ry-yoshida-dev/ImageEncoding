@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Unpack, cast
@@ -10,7 +10,7 @@ from array_type import Float32Array, Float64Array, Int64Array
 from geometry.planar import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, ImageBatch
 from image_tools import WholePixelCropper
-from inference_engine import Device, RuntimeSettings
+from inference_engine import Device, Precision, RuntimeSettings, TorchModelRuntime
 from model_downloader import WeightsSettings
 from PIL import Image
 from sample_images import random_images
@@ -27,6 +27,10 @@ from image_encoding import (
     ImageFeatures,
     TextEncoder,
 )
+
+
+def _refuse_to_run(runtime: TorchModelRuntime, inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    raise AssertionError("the model must not run.")
 
 
 @pytest.mark.parametrize(
@@ -222,6 +226,63 @@ def test_refuses_unusable_images(images: list[torch.Tensor], tmp_path: Path) -> 
         encoder.encode_tensors(images)
 
 
+@pytest.mark.parametrize(
+    ("last", "error"),
+    [
+        (Image.new("I;16", (8, 8)), ValueError),
+        (Image.new("RGB", (0, 8)), ValueError),
+        (torch.zeros(3, 8, 8), ValueError),
+        (torch.zeros(3, 8, 8, dtype=torch.uint8), TypeError),
+    ],
+)
+@pytest.mark.parametrize("batch_size", [1, 2, 8])
+def test_refuses_unusable_images_before_encoding_any(
+    last: Image.Image | torch.Tensor,
+    error: type[Exception],
+    batch_size: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings: EncoderSettings = tiny_settings(TinyArchitecture.VIT, tmp_path)
+    encoder: ImageEncoder = EncoderLoader.load(
+        replace(settings, execution=replace(settings.execution, batch_size=batch_size))
+    )
+    monkeypatch.setattr(TorchModelRuntime, "run_tensors", _refuse_to_run)
+    first: list[Image.Image] = random_images((8, 8), (9, 9))
+    images: list[Image.Image | torch.Tensor] = (
+        [*first, last]
+        if isinstance(last, Image.Image) or error is TypeError
+        else [torch.zeros(3, 8, 8, dtype=torch.uint8), torch.zeros(3, 9, 9, dtype=torch.uint8), last]
+    )
+    with pytest.raises(error):
+        encoder.encode_tensors(cast(list[Image.Image], images))
+    if isinstance(last, Image.Image):
+        with pytest.raises(error):
+            encoder.encode_images([*first, last])
+        boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[0.0, 0.0, 8.0, 8.0]] * 3), Box2DFormat.XYXY)
+        with pytest.raises(error):
+            encoder.encode_boxes([*first, last], boxes, np.arange(3))
+
+
+def test_names_the_box_that_is_not_a_number_before_encoding_any(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    monkeypatch.setattr(TorchModelRuntime, "run_tensors", _refuse_to_run)
+    images: list[Image.Image] = random_images((40, 30), (31, 64), (8, 8))
+    corners: Float64Array = np.asarray([[0.0, 0.0, 8.0, 8.0]] * 5)
+    corners[3, 2] = np.nan
+    indices: Int64Array = np.asarray([0, 0, 1, 2, 1], dtype=np.int64)
+    with pytest.raises(ValueError, match=r"nan in rows \[3\]"):
+        encoder.encode_boxes(images, Boxes2D(corners, Box2DFormat.XYXY), indices)
+    with pytest.raises(ValueError, match=r"nan in rows \[3\]"):
+        encoder.encode_box_tensors(
+            ImageBatch.from_inputs(images),
+            Boxes2D(torch.from_numpy(corners), Box2DFormat.XYXY),
+            torch.from_numpy(indices),
+        )
+
+
 def test_unit_length_features(tmp_path: Path) -> None:
     feature_settings: FeatureSettings = FeatureSettings(layers=(1,))
     encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.CLIP, tmp_path, feature_settings))
@@ -284,6 +345,16 @@ def test_pickled_weights_need_permission(tmp_path: Path) -> None:
     with pytest.raises(OSError, match="safetensors"):
         EncoderLoader.load(settings[False])
     assert EncoderLoader.load(settings[True]).encode(random_images((8, 8))[0]).image_count == 1
+
+
+def test_refuses_a_precision_the_device_lacks_before_looking_for_the_weights(tmp_path: Path) -> None:
+    settings: EncoderSettings = EncoderSettings(
+        backend=TinyArchitecture.VIT.backend,
+        weights=WeightsSettings(name=str(tmp_path / "missing")),
+        execution=RuntimeSettings(device=Device.CPU, precision=Precision.FLOAT16),
+    )
+    with pytest.raises(ValueError, match="not supported on the CPU"):
+        EncoderLoader.load(settings)
 
 
 def test_refuses_a_checkpoint_of_another_architecture(tmp_path: Path) -> None:

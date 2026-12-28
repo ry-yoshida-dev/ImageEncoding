@@ -14,6 +14,8 @@ Needs InferenceEngine 0.7.0.
 - **Breaking:** `CenterCropFitter` replaces `CenterCropPadder` in `image_encoding.preprocessing`: a box is resized straight
   into the center crop of the image processor instead of being padded at its own size first. Features of boxes differ
   slightly from those of 0.5.0 for CLIP, DINOv2, ResNet and ConvNeXt.
+- **Breaking:** `encode_boxes` and `encode_box_tensors` raise `ValueError` for boxes with coordinates that are not numbers,
+  which gave the features of the pixel at the top left. Needs ImageTools 0.3.0.
 - The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
 
 ### Fixed
@@ -29,6 +31,15 @@ Needs InferenceEngine 0.7.0.
   with any; both kept those of every layer.
 - `TextEncoder` raises `TypeError` for a single string, whose characters it embedded one by one.
 - Images without pixels raise a `ValueError` that says so, instead of a `RuntimeError` about shapes.
+- `encode_images`, `encode_tensors` and `encode_boxes` check every image before the first is encoded. An image they refuse
+  was only found when its mini-batch came, after the work on those before it.
+- `encode_tensors` raises `TypeError` for a mix of tensors and other images whatever the batch size. It encoded a mix whose
+  mini-batches happened to hold one kind each.
+- `image-encode` refuses an image named like `Texts.jpg` together with `--texts`, whose `texts.npz` replaced its features on
+  file systems that ignore case, as those of macOS and Windows do.
+- `EncoderLoader` refuses a device or precision the machine lacks before it downloads and loads the weights, not after.
+- An export into the directory of an earlier one removes the record of its text encoder first. After an export that failed
+  midway, the directory still loaded, with new models beside old ones.
 - `image-encode` names the file it cannot read; it printed the number of the error, such as `2`.
 
 ## [0.5.0] - 2026-12-28

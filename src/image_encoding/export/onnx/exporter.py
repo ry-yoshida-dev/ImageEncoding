@@ -1,11 +1,12 @@
 from pathlib import Path
 
-from inference_engine import OnnxExportSettings
+from inference_engine import OnnxCheckpointExporter, OnnxExportSettings
 from model_downloader import ModelDownloader
 
 from ...loading import CheckpointLoader
 from ...settings import EncoderSettings
 from ..image_encoder import ExportedImageEncoder
+from ..text_encoder import ExportedTextEncoder
 from .source import EncoderOnnxSource
 
 
@@ -63,4 +64,8 @@ class EncoderExporter:
             settings=settings, image_model=image_model, image_processor=image_processor, text_model=text_model
         )
         targets: OnnxExportSettings = OnnxExportSettings() if export_settings is None else export_settings
-        return targets.exporter(directory, settings.weights.name).export_checkpoint(source)
+        exporter: OnnxCheckpointExporter = targets.exporter(directory, settings.weights.name)
+        # The models of an earlier export are replaced one by one. Its text encoder must not stay on record meanwhile,
+        # nor after an export that fails or has none.
+        (directory / ExportedTextEncoder.FILE_NAME).unlink(missing_ok=True)
+        return exporter.export_checkpoint(source)

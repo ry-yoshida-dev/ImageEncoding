@@ -84,8 +84,6 @@ class EncoderOnnxSource(OnnxCheckpointSource[ExportedImageEncoder]):
         """
         self.image_processor.save_pretrained(directory)
         if self.text_model is None:
-            # A directory exported before from a joint image-text checkpoint would otherwise keep its text side.
-            (directory / ExportedTextEncoder.FILE_NAME).unlink(missing_ok=True)
             return
         self.text_model.tokenizer.save_pretrained(directory)
         ExportedTextEncoder(
