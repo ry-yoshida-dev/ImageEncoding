@@ -58,11 +58,12 @@ texts = encoder.text_encoder.encode(["a dog on a beach", "a city at night"], is_
 similarities = vectors @ texts.T  # (B, 2), cosine
 ```
 
-Appearance vectors of person crops, already on the GPU as `uint8` tensors of shape (3, H, W) of any size, from one or several frames:
+Appearance vectors of persons, from their boxes in one or several frames or from crops, `uint8` tensors of shape (3, H, W) of any size:
 
 ```python
 encoder = EncoderLoader.load(ENCODER_PRESETS.load("osnet_ain/x1_0_msmt17"))
-vectors = encoder.encode_tensors(crops).l2_normalized_global_feature  # (M, 512), on the GPU
+vectors = encoder.encode_box_tensors(frames, boxes, image_indices).l2_normalized_global_feature  # (M, 512), on the GPU
+vectors = encoder.encode_tensors(crops).l2_normalized_global_feature
 ```
 
 Refuse weights a commercial product may not use, before they are downloaded:

@@ -4,7 +4,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
-from array_type import Float32Array
+from array_type import Float32Array, Float64Array, Int64Array
+from geometry.planar import Box2DFormat, Boxes2D
+from image_container import ChannelOrder, ImageBatch
 from inference_engine import Device, RuntimeSettings
 from model_downloader import WeightsSettings
 from PIL import Image
@@ -48,6 +50,39 @@ def test_tensors_and_images_give_the_same_features(tmp_path: Path) -> None:
         np.testing.assert_allclose(features.global_feature, expected, atol=1e-6)
     batch: torch.Tensor = torch.stack([tensors[0], tensors[0]])
     np.testing.assert_allclose(encoder.encode_tensors(batch).global_feature[1], expected[0], atol=1e-6)
+
+
+def test_boxes_are_encoded_as_their_crops(tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    images: list[Image.Image] = random_images((40, 30), (31, 64))
+    corners: Float64Array = np.asarray([[2.5, 40.0, 20.0, 60.2], [-5.0, 3.0, 12.0, 99.0], [0.0, 0.0, 31.0, 64.0]])
+    indices: Int64Array = np.asarray([1, 0, 1], dtype=np.int64)
+    crops: list[Image.Image] = [images[1].crop((2, 40, 20, 61)), images[0].crop((0, 3, 12, 30)), images[1]]
+    expected: Float32Array = encoder.encode_images(crops).global_feature
+    boxes: Boxes2D[Float64Array] = Boxes2D(corners, Box2DFormat.XYXY)
+    np.testing.assert_allclose(encoder.encode_boxes(images, boxes, indices).global_feature, expected, atol=1e-6)
+    for channel_order in (ChannelOrder.RGB, ChannelOrder.BGR):
+        features: ImageFeatures[torch.Tensor] = encoder.encode_box_tensors(
+            ImageBatch.from_inputs(images, channel_order=channel_order),
+            Boxes2D(torch.from_numpy(corners), Box2DFormat.XYXY),
+            torch.from_numpy(indices),
+        )
+        np.testing.assert_allclose(features.global_feature, expected, atol=1e-6)
+
+
+def test_refuses_unusable_boxes(tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    images: ImageBatch = ImageBatch.from_inputs(random_images((40, 30)))
+    boxes: Boxes2D[torch.Tensor] = Boxes2D(torch.tensor([[0.0, 0.0, 8.0, 8.0]]), Box2DFormat.XYXY)
+    indices: torch.Tensor = torch.tensor([0])
+    with pytest.raises(ValueError, match="at least one box"):
+        encoder.encode_box_tensors(images, boxes[:0], indices[:0])
+    with pytest.raises(ValueError, match="image_indices"):
+        encoder.encode_box_tensors(images, boxes, torch.tensor([0, 0]))
+    with pytest.raises(ValueError, match="rgb or bgr"):
+        encoder.encode_box_tensors(
+            ImageBatch.from_tensor(images.pixels, channel_order=ChannelOrder.HSV), boxes, indices
+        )
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs a GPU")
