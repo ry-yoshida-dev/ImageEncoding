@@ -10,5 +10,5 @@ Exports the image encoder, and the text encoder of CLIP and SigLIP, and runs the
 | --------- | ----------- |
 | [onnx/](./onnx/README.md) | The export to ONNX, for ONNX Runtime or a Triton server. |
 | [loader.py](./loader.py) | `EncoderExportLoader`, builds the encoder of an export directory. |
-| [manifest.py](./manifest.py) | `ImageEncoderManifest`, what is recorded of the image encoder. |
-| [text_manifest.py](./text_manifest.py) | `TextEncoderManifest`, what is recorded of the text encoder and the joint space. |
+| [image_encoder.py](./image_encoder.py) | `ExportedImageEncoder`, what is recorded of the image encoder. |
+| [text_encoder.py](./text_encoder.py) | `ExportedTextEncoder`, what is recorded of the text encoder and the joint space. |

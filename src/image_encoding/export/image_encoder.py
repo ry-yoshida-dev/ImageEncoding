@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 from typing import ClassVar, override
 
-from inference_engine import ExportManifest
+from inference_engine import ExportedModels
 
 from ..backends import EncoderBackend
 from ..settings import FeatureSettings
 
 
 @dataclass(frozen=True, kw_only=True)
-class ImageEncoderManifest(ExportManifest):
+class ExportedImageEncoder(ExportedModels):
     """
     What an export directory records of its image encoder, whose backend and features are baked in.
 
@@ -26,7 +26,7 @@ class ImageEncoderManifest(ExportManifest):
         Image model: its file name in the directory, or its Triton model name.
     """
 
-    MANIFEST_FILE: ClassVar[str] = "image_encoder.json"
+    FILE_NAME: ClassVar[str] = "image_encoder.json"
     MODEL_NAME: ClassVar[str] = "image_encoder"
     EXPORT_KIND: ClassVar[str] = "image encoder"
 

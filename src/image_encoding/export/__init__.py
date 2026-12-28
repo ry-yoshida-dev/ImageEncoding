@@ -1,6 +1,6 @@
+from .image_encoder import ExportedImageEncoder
 from .loader import EncoderExportLoader
-from .manifest import ImageEncoderManifest
 from .onnx import EncoderExporter
-from .text_manifest import TextEncoderManifest
+from .text_encoder import ExportedTextEncoder
 
-__all__ = ["EncoderExportLoader", "EncoderExporter", "ImageEncoderManifest", "TextEncoderManifest"]
+__all__ = ["EncoderExportLoader", "EncoderExporter", "ExportedImageEncoder", "ExportedTextEncoder"]
