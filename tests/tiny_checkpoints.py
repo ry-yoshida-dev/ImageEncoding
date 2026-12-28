@@ -65,9 +65,13 @@ VISION: dict[str, int] = {
 
 def tiny_model(architecture: TinyArchitecture) -> PreTrainedModel:
     """
-    Build a randomly initialized model, small enough for unit tests.
+    Build a model of random weights, the same at every call, small enough for unit tests.
     """
     torch.manual_seed(0)
+    return _with_trained_norms(_initial_model(architecture))
+
+
+def _initial_model(architecture: TinyArchitecture) -> PreTrainedModel:
     match architecture:
         case TinyArchitecture.RESNET:
             return ResNetModel(ResNetConfig(embedding_size=8, hidden_sizes=[8, 16], depths=[1, 1], layer_type="basic"))
@@ -155,6 +159,17 @@ def tiny_tokenizer() -> PreTrainedTokenizerFast:
     tokenizer.pre_tokenizer = Whitespace()
     tokenizer.post_processor = TemplateProcessing(single="$A [EOS]", special_tokens=[("[EOS]", 3)])
     return PreTrainedTokenizerFast(tokenizer_object=tokenizer, pad_token="[PAD]", unk_token="[UNK]", eos_token="[EOS]")
+
+
+def _with_trained_norms(model: PreTrainedModel) -> PreTrainedModel:
+    """
+    Give layer norms weights as training does. With the initial ones and zeros, a norm applied twice goes unnoticed.
+    """
+    for module in model.modules():
+        if isinstance(module, torch.nn.LayerNorm):
+            torch.nn.init.uniform_(module.weight, 0.5, 2.0)
+            torch.nn.init.normal_(module.bias, std=0.5)
+    return model
 
 
 def save_checkpoint(architecture: TinyArchitecture, directory: Path) -> Path:

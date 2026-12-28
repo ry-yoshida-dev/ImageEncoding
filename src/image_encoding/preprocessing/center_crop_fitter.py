@@ -92,7 +92,9 @@ class CenterCropFitter:
             image, SizeDict(height=place.size.height, width=place.size.width), self.resample
         )
         canvas: torch.Tensor = image.new_empty((3, self.crop_size.height, self.crop_size.width))
-        canvas[:] = image.new_tensor(self.fill_color)[:, None, None]
+        # Filled by channel: a tensor of the color would be uploaded for every image, for which the host waits on MPS.
+        for channel, value in zip(canvas, self.fill_color, strict=True):
+            channel.fill_(value)
         canvas[:, place.top : place.top + place.size.height, place.left : place.left + place.size.width] = resized
         return canvas
 
