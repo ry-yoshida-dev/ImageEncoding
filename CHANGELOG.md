@@ -7,6 +7,13 @@ the API.
 
 ## [Unreleased]
 
+### Fixed
+
+- `encode_boxes` crops on the host, one image at a time, and only puts the crops of one mini-batch on the device. It
+  padded all images to the largest and held them there at once.
+- `encode_boxes` and `encode_box_tensors` raise `IndexError` for a negative image index, which encoded the box in the
+  images counted from the last.
+
 ## [0.4.0] - 2026-12-28
 
 Needs ImageTools 0.2.0.

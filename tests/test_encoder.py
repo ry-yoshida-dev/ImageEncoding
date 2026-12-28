@@ -7,6 +7,7 @@ import torch
 from array_type import Float32Array, Float64Array, Int64Array
 from geometry.planar import Box2DFormat, Boxes2D
 from image_container import ChannelOrder, ImageBatch
+from image_tools import WholePixelCropper
 from inference_engine import Device, RuntimeSettings
 from model_downloader import WeightsSettings
 from PIL import Image
@@ -83,6 +84,38 @@ def test_refuses_unusable_boxes(tmp_path: Path) -> None:
         encoder.encode_box_tensors(
             ImageBatch.from_tensor(images.pixels, channel_order=ChannelOrder.HSV), boxes, indices
         )
+
+
+@pytest.mark.parametrize("index", [-1, 1])
+def test_refuses_an_index_without_an_image(index: int, tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    images: list[Image.Image] = random_images((40, 30))
+    corners: Float64Array = np.asarray([[0.0, 0.0, 8.0, 8.0]])
+    with pytest.raises(IndexError, match="image_indices"):
+        encoder.encode_boxes(images, Boxes2D(corners, Box2DFormat.XYXY), np.asarray([index], dtype=np.int64))
+    with pytest.raises(IndexError, match="image_indices"):
+        encoder.encode_box_tensors(
+            ImageBatch.from_inputs(images), Boxes2D(torch.from_numpy(corners), Box2DFormat.XYXY), torch.tensor([index])
+        )
+
+
+def test_boxes_are_cropped_from_one_image_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.VIT, tmp_path))
+    batch_sizes: list[int] = []
+    crop = WholePixelCropper.crop
+
+    def record(images: ImageBatch, boxes: Boxes2D[torch.Tensor], image_indices: torch.Tensor) -> list[torch.Tensor]:
+        batch_sizes.append(len(images.sizes))
+        return crop(images, boxes, image_indices)
+
+    monkeypatch.setattr(WholePixelCropper, "crop", staticmethod(record))
+    boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[0.0, 0.0, 8.0, 8.0]] * 5), Box2DFormat.XYXY)
+    indices: Int64Array = np.asarray([2, 0, 2, 0, 2], dtype=np.int64)
+    features: ImageFeatures[Float32Array] = encoder.encode_boxes(
+        random_images((40, 30), (31, 64), (32, 32)), boxes, indices
+    )
+    assert features.image_count == 5
+    assert batch_sizes == [1, 1]
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs a GPU")

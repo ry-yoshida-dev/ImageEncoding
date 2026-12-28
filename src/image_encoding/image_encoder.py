@@ -4,6 +4,7 @@ from functools import cached_property
 from itertools import batched
 from typing import cast
 
+import numpy as np
 import torch
 from array_type import Float32Array, FloatArray, IndexArray
 from geometry.planar import Boxes2D
@@ -218,6 +219,8 @@ class ImageEncoder:
         """
         Encode what boxes in images show into NumPy features, processed in mini-batches.
 
+        Images on the host are cropped there, one at a time, so the device only holds the crops of one mini-batch.
+
         Parameters
         ----------
         images : Sequence[ImageInput]
@@ -236,16 +239,25 @@ class ImageEncoder:
         Raises
         ------
         ValueError
-            If there are no boxes, ``image_indices`` does not have one index per box, or an image has more than 8 bits
-            per channel.
+            If there are no boxes, ``image_indices`` does not have one index per box, or an image with a box has more
+            than 8 bits per channel.
+        IndexError
+            If an image index is negative or not below the number of images.
         """
-        batch: ImageBatch = ImageBatch.from_inputs(
-            images, device=self.model.tensor_device, high_bit_depth=HighBitDepth.RAISE
+        if len(boxes) == 0:
+            raise ValueError("boxes must contain at least one box.")
+        if image_indices.shape != (len(boxes),):
+            raise ValueError(f"image_indices must have shape ({len(boxes)},). got {image_indices.shape}")
+        if np.any((image_indices < 0) | (image_indices >= len(images))):
+            raise IndexError(
+                f"image_indices must be from 0 to {len(images) - 1}. got {image_indices.min()} to {image_indices.max()}"
+            )
+        by_image: IndexArray = np.argsort(image_indices, kind="stable")
+        crops: Iterator[torch.Tensor] = self._iter_crops(images, boxes, image_indices, by_image)
+        features: ImageFeatures[torch.Tensor] = ImageFeatures.concatenate(
+            [self._encode(chunk).cpu() for chunk in self._batches(crops)]
         )
-        crops: list[torch.Tensor] = self._crop(
-            batch, Boxes2D(torch.tensor(boxes.value), boxes.box_format), torch.tensor(image_indices)
-        )
-        return ImageFeatures.concatenate([self._encode(chunk).cpu() for chunk in self._batches(crops)]).to_numpy()
+        return features.select(torch.from_numpy(np.argsort(by_image))).to_numpy()
 
     def encode_box_tensors(
         self, images: ImageBatch, boxes: Boxes2D[torch.Tensor], image_indices: torch.Tensor
@@ -274,8 +286,28 @@ class ImageEncoder:
         ValueError
             If there are no boxes, ``image_indices`` does not have one index per box, or the images are neither RGB nor
             BGR.
+        IndexError
+            If an image index is negative or not below the number of images.
         """
         return self.encode_tensors(self._crop(images, boxes, image_indices))
+
+    @classmethod
+    def _iter_crops(
+        cls, images: Sequence[ImageInput], boxes: Boxes2D[FloatArray], image_indices: IndexArray, by_image: IndexArray
+    ) -> Iterator[torch.Tensor]:
+        """
+        Crop the boxes in the order ``by_image``, which sorts them by image, converting each image once.
+        """
+        starts: IndexArray = np.flatnonzero(np.diff(image_indices[by_image])) + 1
+        for rows in np.split(by_image, starts):
+            image: ImageBatch = ImageBatch.from_inputs(
+                [images[int(image_indices[rows[0]])]], high_bit_depth=HighBitDepth.RAISE
+            )
+            yield from cls._crop(
+                image,
+                Boxes2D(torch.tensor(boxes.value[rows]), boxes.box_format),
+                torch.zeros(len(rows), dtype=torch.int64),
+            )
 
     @staticmethod
     def _crop(images: ImageBatch, boxes: Boxes2D[torch.Tensor], image_indices: torch.Tensor) -> list[torch.Tensor]:

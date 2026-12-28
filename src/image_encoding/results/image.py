@@ -235,6 +235,22 @@ class ImageFeatures[ArrayT: (Float32Array, torch.Tensor)]:
             raise ValueError("parts must hold the same features.")
         return parts[0]._with_values({output: torch.cat([batch[output] for batch in batches]) for output in batches[0]})
 
+    def select(self: "ImageFeatures[torch.Tensor]", rows: torch.Tensor) -> "ImageFeatures[torch.Tensor]":
+        """
+        Take the features of some images, in any order.
+
+        Parameters
+        ----------
+        rows : torch.Tensor
+            ``int64`` rows to take, shape (N,), on the device of the features.
+
+        Returns
+        -------
+        ImageFeatures[torch.Tensor]
+            Features of the images at ``rows``, in that order.
+        """
+        return self._with_values({output: values[rows] for output, values in self.to_model_tensors().items()})
+
     def cpu(self: "ImageFeatures[torch.Tensor]") -> "ImageFeatures[torch.Tensor]":
         """
         Copy the features to the host as tensors.
