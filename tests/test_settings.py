@@ -1,4 +1,4 @@
-from dataclasses import fields, replace
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import cast
 
@@ -67,6 +67,8 @@ def test_presets_name_pinned_weights_and_every_field(name: str) -> None:
     document: DictConfig = cast(DictConfig, OmegaConf.load(path))
     for key, section_type in (("weights", WeightsSettings), ("features", FeatureSettings)):
         assert set(document["encoder"][key]) == {field.name for field in fields(section_type)}
+    # Compared with the options nested in it, so that a new option of InferenceEngine is not left out.
+    assert OmegaConf.to_container(document["encoder"]["execution"]) == asdict(settings.execution)
 
 
 def test_hydra_composes_a_preset(tmp_path: Path) -> None:

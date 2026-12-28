@@ -37,7 +37,7 @@ dependencies = [
     "hugging-face-account>=0.4.0",
     "image-container>=0.5.0",
     "image-tools>=0.2.0",
-    "inference-engine>=0.6.0",
+    "inference-engine>=0.7.0",
     "license-kit>=0.5.0",
     "model-downloader>=0.5.0",
     "model-loader[transformers]>=0.1.0",
@@ -51,8 +51,8 @@ Homepage = "https://github.com/ry-yoshida-dev/ImageEncoding"
 "Bug Tracker" = "https://github.com/ry-yoshida-dev/ImageEncoding/issues"
 
 [project.optional-dependencies]
-onnx = ["inference-engine[onnx]>=0.6.0"]
-triton = ["inference-engine[triton]>=0.6.0"]
+onnx = ["inference-engine[onnx]>=0.7.0"]
+triton = ["inference-engine[triton]>=0.7.0"]
 dev = [
     "image-encoding[onnx,triton]",
     "hydra-core>=1.3",
