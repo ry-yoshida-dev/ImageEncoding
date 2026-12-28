@@ -52,7 +52,9 @@ class TransformersImageModel(TokenImageModel):
     def _layer_tokens(
         self, layers: tuple[int, ...], **inputs: torch.Tensor
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...]]:
-        output: BaseModelOutput = self._vision_model(**inputs, output_hidden_states=bool(layers))
+        # Given indices, transformers 5.24 and later keep those states only, with None in the place of the others.
+        # Earlier versions take the list for true and keep them all, at the same positions.
+        output: BaseModelOutput = self._vision_model(**inputs, output_hidden_states=list(layers) or False)
         if output.last_hidden_state is None:
             raise RuntimeError("the vision model returned no last hidden state.")
         states: tuple[torch.Tensor, ...] = output.hidden_states or ()

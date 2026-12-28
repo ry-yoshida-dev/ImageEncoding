@@ -6,6 +6,7 @@ import pytest
 import torch
 from array_type import Float32Array
 from assertions import assert_close
+from model_downloader import ModelDownloader
 from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
@@ -33,7 +34,11 @@ from transformers import (
     SiglipModel,
     ViTModel,
 )
-from transformers.modeling_outputs import BaseModelOutputWithPooling, BaseModelOutputWithPoolingAndNoAttention
+from transformers.modeling_outputs import (
+    BaseModelOutput,
+    BaseModelOutputWithPooling,
+    BaseModelOutputWithPoolingAndNoAttention,
+)
 
 from image_encoding import (
     ClassTokenFeatures,
@@ -43,6 +48,7 @@ from image_encoding import (
     ImageEncoder,
     ImageFeatures,
 )
+from image_encoding.loading import ImageModel
 
 IMAGE_SIZES: tuple[tuple[int, int], ...] = ((40, 30), (64, 20), (33, 90))
 CNNS: tuple[TinyArchitecture, ...] = (
@@ -206,6 +212,26 @@ def test_naflex_averages_only_the_patches_of_each_image(tmp_path: Path) -> None:
     for tokens, pooled in zip(layers, [layer.global_feature for layer in together.layers.values()], strict=True):
         for row, count in enumerate(counts):
             assert_close(pooled[row], tokens[row, :count].mean(dim=0), 1e-5)
+
+
+@pytest.mark.parametrize("architecture", [a for a in TinyArchitecture if a not in CNNS])
+def test_only_requested_layers_are_kept(architecture: TinyArchitecture, tmp_path: Path) -> None:
+    kept: list[int] = []
+
+    def record(_: torch.nn.Module, __: object, output: BaseModelOutput) -> None:
+        states: tuple[torch.Tensor | None, ...] = cast(tuple[torch.Tensor | None, ...], output.hidden_states)
+        kept.extend(layer for layer, state in enumerate(states) if state is not None)
+
+    settings: EncoderSettings = tiny_settings(
+        architecture, tmp_path, FeatureSettings(layers=(1,), is_local_included=False)
+    )
+    model: ImageModel = settings.backend.checkpoint_loader.load(settings.weights, settings.features, ModelDownloader())[
+        0
+    ]
+    model.get_submodule("_vision_model").register_forward_hook(record)
+    with torch.inference_mode():
+        model.eval()(**_pixels(architecture))
+    assert kept == [1]
 
 
 def test_naflex_has_no_local_features(tmp_path: Path) -> None:
