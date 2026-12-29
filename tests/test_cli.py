@@ -11,9 +11,11 @@ from PIL import Image
 from sample_images import random_images
 from tiny_architecture import TinyArchitecture
 from tiny_checkpoints import save_checkpoint
+from transformers import CLIPImageProcessor
 
 from image_encoding import ENCODER_PRESETS, EncoderLoader, EncoderSettings
 from image_encoding.cli import EncodeCommand
+from image_encoding.preprocessing import ShortSideResize
 
 
 def _config(tmp_path: Path) -> Path:
@@ -186,6 +188,26 @@ def test_skips_images_of_more_than_8_bits(tmp_path: Path) -> None:
     )
     assert "deep.png" in warnings.getvalue()
     assert [path.name for path in output.iterdir()] == ["color.npz"]
+
+
+def test_skips_images_too_elongated_for_the_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    images: Path = tmp_path / "images"
+    images.mkdir()
+    for name, image in zip(("a", "b", "c"), random_images((8, 8), (1, 101), (9, 9)), strict=True):
+        image.save(images / f"{name}.png")
+    config: Path = _config(tmp_path)
+    CLIPImageProcessor(size={"shortest_edge": 32}, crop_size={"height": 32, "width": 32}).save_pretrained(
+        tmp_path / "checkpoint"
+    )
+    monkeypatch.setattr(ShortSideResize, "MAXIMUM_PIXELS", 32 * 32 * 100)
+    output: Path = tmp_path / "features"
+    warnings: io.StringIO = io.StringIO()
+    EncodeCommand.run(
+        [str(images), "--config", str(config), "--output-directory", str(output)], io.StringIO(), warnings
+    )
+    assert f"skipping {images / 'b.png'}: an image of 1x101 is too elongated" in warnings.getvalue()
+    assert "skipped 1 of 3 image files." in warnings.getvalue()
+    assert sorted(path.name for path in output.iterdir()) == ["a.npz", "c.npz"]
 
 
 def test_refuses_images_of_one_name(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

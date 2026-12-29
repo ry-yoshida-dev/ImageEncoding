@@ -37,6 +37,7 @@ from image_encoding import (
     ImageFeatures,
     TextEncoder,
 )
+from image_encoding.preprocessing import ShortSideResize
 
 
 def _refuse_to_run(runtime: TorchModelRuntime, inputs: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
@@ -291,6 +292,27 @@ def test_refuses_unusable_images_before_encoding_any(
         boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[0.0, 0.0, 8.0, 8.0]] * 3), Box2DFormat.XYXY)
         with pytest.raises(error):
             encoder.encode_boxes([*first, last], boxes, np.arange(3))
+
+
+def test_refuses_images_too_elongated_to_resize_but_not_their_boxes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    encoder: ImageEncoder = replace(
+        EncoderLoader.load(tiny_settings(TinyArchitecture.CLIP, tmp_path)),
+        image_processor=CLIPImageProcessor(size={"shortest_edge": 32}, crop_size={"height": 32, "width": 32}),
+    )
+    monkeypatch.setattr(ShortSideResize, "MAXIMUM_PIXELS", 32 * 32 * 100)
+    ordinary, longest, too_long = random_images((8, 8), (3, 300), (3, 301))
+    boxes: Boxes2D[Float64Array] = Boxes2D(
+        np.asarray([[0.0, 0.0, 3.0, 301.0], [0.0, 9.0, 3.0, 20.0]]), Box2DFormat.XYXY
+    )
+    assert encoder.encode_images([ordinary, longest]).image_count == 2
+    assert encoder.encode_boxes([too_long], boxes, np.zeros(2, dtype=np.int64)).image_count == 2
+    monkeypatch.setattr(TorchModelRuntime, "run_tensors", _refuse_to_run)
+    with pytest.raises(ValueError, match="3x301 is too elongated"):
+        encoder.encode_images([ordinary, too_long])
+    with pytest.raises(ValueError, match="3x301 is too elongated"):
+        encoder.encode_tensors([torch.zeros(3, 8, 8, dtype=torch.uint8), torch.zeros(3, 301, 3, dtype=torch.uint8)])
 
 
 def test_names_the_box_that_is_not_a_number_before_encoding_any(
