@@ -7,6 +7,8 @@ the API.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-29
+
 ### Fixed
 
 - `encode_images` and `encode_tensors` read each image of a sequence that loads them on access once. 0.6.0 read them four
