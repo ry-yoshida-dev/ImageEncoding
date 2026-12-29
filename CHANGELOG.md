@@ -7,16 +7,28 @@ the API.
 
 ## [Unreleased]
 
-Needs InferenceEngine 0.7.0.
-
 ### Changed
 
+- Needs DictConfigHandler 0.3.1, ImageContainer 0.5.1, InferenceEngine 0.8.0, ModelDownloader 0.6.0 and ModelLoader 0.2.0.
+- The presets list `fixed_batch_size` of the Core ML settings.
 - **Breaking:** `CenterCropFitter` replaces `CenterCropPadder` in `image_encoding.preprocessing`: a box is resized straight
-  into the center crop of the image processor instead of being padded at its own size first. Features of boxes differ
-  slightly from those of 0.5.0 for CLIP, DINOv2, ResNet and ConvNeXt.
+  into the center crop of the image processor instead of being padded at its own size first. **Stored features of boxes
+  from `encode_boxes` and `encode_box_tensors` have to be computed again** for CLIP, DINOv2, ResNet and ConvNeXt before
+  they are compared with new ones: the cosine similarity of old and new was 0.96 to 1 for boxes of hundreds of pixels,
+  about 0.95 for some ten and down to 0.7 for a few pixels. Features of whole images and texts, of boxes with
+  `is_box_shown_whole: false`, and of all other backends are the same as in 0.5.0 and stay valid.
 - **Breaking:** `encode_boxes` and `encode_box_tensors` raise `ValueError` for boxes with coordinates that are not numbers,
   which gave the features of the pixel at the top left. Needs ImageTools 0.3.0.
-- The presets write out `fixed_batch_size`, the Core ML option InferenceEngine 0.7.0 adds, at its default of null.
+- **Breaking:** Images so elongated that CLIP, DINOv2, ResNet or ConvNeXt would resize them to more than 179 million pixels,
+  with a long side over 2730 times the short one at 256 pixels, raise a `ValueError`: one of 1 x 20000 took 3.8 GB.
+  Boxes only have this limit with `is_box_shown_whole: false`, and `image-encode` skips such images.
+- **Breaking:** `EncoderLoader` and `EncoderExporter` refuse a `transformers` checkpoint that lacks weights, which
+  `transformers` fills with random numbers.
+- **Breaking:** `image-encode` refuses images whose names differ only in case, such as `A.jpg` and `a.png`.
+
+### Added
+
+- `ImageEncoder.check_image_size`, which refuses an image too elongated for the image processor.
 
 ### Fixed
 
@@ -38,8 +50,9 @@ Needs InferenceEngine 0.7.0.
 - `image-encode` refuses an image named like `Texts.jpg` together with `--texts`, whose `texts.npz` replaced its features on
   file systems that ignore case, as those of macOS and Windows do.
 - `EncoderLoader` refuses a device or precision the machine lacks before it downloads and loads the weights, not after.
-- An export into the directory of an earlier one removes the records of its models first. After an export that failed
+- An export into the directory of an earlier one removes the record of that first. After an export that failed
   midway, the directory still loaded, with new models beside old ones.
+- `image-encode` skips every damaged image file, whatever error Pillow raises for it.
 - `image-encode` names the file it cannot read; it printed the number of the error, such as `2`.
 - Without local features, Vision Transformers with a class token no longer keep all tokens of every mini-batch in memory
   until the last image is encoded, on the device with `encode_tensors` and on the CPU also with `encode_images`. DINOv2 at

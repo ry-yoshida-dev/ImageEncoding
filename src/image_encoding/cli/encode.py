@@ -1,7 +1,7 @@
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import ClassVar, TextIO
@@ -9,7 +9,15 @@ from typing import ClassVar, TextIO
 import numpy as np
 from array_type import Float32Array
 from hugging_face_account import HubSettings
-from image_container import HighBitDepth, ImageExtension, ImageFormat, ImageIterator
+from image_container import (
+    HighBitDepth,
+    ImageExtension,
+    ImageFormat,
+    ImageInput,
+    ImageIterator,
+    SkippedImageFile,
+)
+from image_tools import ImageSize
 from inference_engine import Device, Precision, RuntimeSettings
 from model_downloader import ModelDownloader
 
@@ -153,7 +161,7 @@ class EncodeCommand:
             is_unreadable_skipped=True,
             warnings=warnings,
         )
-        for features in encoder.iter_encode_images(images):
+        for features in encoder.iter_encode_images(cls._fitting_images(encoder, images, warnings)):
             arrays: dict[str, Float32Array] = cls._arrays(encoder.settings, features, is_l2_normalized=is_l2_normalized)
             for row in range(features.image_count):
                 path: str = images.pending_paths.popleft()
@@ -167,6 +175,19 @@ class EncodeCommand:
                 output.flush()
         if images.skipped:
             warnings.write(f"skipped {len(images.skipped)} of {len(image_paths)} image files.\n")
+
+    @staticmethod
+    def _fitting_images(encoder: ImageEncoder, images: ImageIterator, warnings: TextIO) -> Iterator[ImageInput]:
+        for image in images:
+            # One image too elongated for the model is skipped like a broken file, which ``images`` skips itself.
+            try:
+                encoder.check_image_size(ImageSize(width=image.width, height=image.height))
+            except ValueError as error:
+                path: str = images.pending_paths.pop()
+                images.skipped.append(SkippedImageFile(path=path, reason=str(error)))
+                warnings.write(f"skipping {path}: {error}\n")
+                continue
+            yield image
 
     @classmethod
     def _arrays(
