@@ -1,10 +1,10 @@
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import Unpack, cast
+from typing import Unpack, cast, overload
 
 import numpy as np
 import pytest
@@ -292,6 +292,38 @@ def test_refuses_unusable_images_before_encoding_any(
         boxes: Boxes2D[Float64Array] = Boxes2D(np.asarray([[0.0, 0.0, 8.0, 8.0]] * 3), Box2DFormat.XYXY)
         with pytest.raises(error):
             encoder.encode_boxes([*first, last], boxes, np.arange(3))
+
+
+class LazyImages(Sequence[Image.Image]):
+    """Makes an image each time it is asked for one, as a dataset reads files."""
+
+    def __init__(self, widths: Sequence[int]) -> None:
+        self.widths: Sequence[int] = widths
+        self.read_widths: list[int] = []
+
+    @overload
+    def __getitem__(self, index: int) -> Image.Image: ...
+    @overload
+    def __getitem__(self, index: slice) -> "LazyImages": ...
+    def __getitem__(self, index: int | slice) -> "Image.Image | LazyImages":
+        if isinstance(index, slice):
+            return LazyImages(self.widths[index])
+        width: int = self.widths[index]
+        self.read_widths.append(width)
+        return Image.new("RGB", (width, 40))
+
+    def __len__(self) -> int:
+        return len(self.widths)
+
+
+def test_images_of_a_lazy_sequence_are_read_once(tmp_path: Path) -> None:
+    encoder: ImageEncoder = EncoderLoader.load(tiny_settings(TinyArchitecture.CLIP, tmp_path))
+    images: LazyImages = LazyImages((40, 50, 60))
+    assert encoder.encode_images(images).image_count == 3
+    assert encoder.encode_tensors(images).image_count == 3
+    assert images.read_widths == [40, 50, 60] * 2
+    with pytest.raises(ValueError, match="must have pixels"):
+        encoder.encode_images(LazyImages((40, 0)))
 
 
 def test_refuses_images_too_elongated_to_resize_but_not_their_boxes(
