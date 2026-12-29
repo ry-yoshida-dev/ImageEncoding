@@ -177,7 +177,7 @@ class ImageEncoder:
         """
         if not images:
             raise ValueError("images must contain at least one image.")
-        self._check_whole_images(images)
+        self._check_before_encoding(images)
         # Each mini-batch is copied to the host before the next runs, so the device holds the features of one.
         return ImageFeatures.concatenate([self._encode(chunk).cpu() for chunk in self._batches(images)]).to_numpy()
 
@@ -233,7 +233,7 @@ class ImageEncoder:
         """
         if len(images) == 0:
             raise ValueError("images must contain at least one image.")
-        self._check_whole_images(list(images))
+        self._check_before_encoding(images)
         return ImageFeatures.concatenate([self._encode(chunk) for chunk in self._batches(images)])
 
     def encode_boxes(
@@ -381,6 +381,11 @@ class ImageEncoder:
                 for image in chunk
                 if not isinstance(image, torch.Tensor)
             ]
+
+    def _check_before_encoding(self, images: torch.Tensor | Sequence[torch.Tensor] | Sequence[ImageInput]) -> None:
+        # Another sequence may read an image each time it is asked for one; its images are checked by mini-batch.
+        if isinstance(images, torch.Tensor | list | tuple):
+            self._check_whole_images(list(images))
 
     def _check_whole_images(self, images: Sequence[torch.Tensor | ImageInput]) -> None:
         self._check_images(images)
