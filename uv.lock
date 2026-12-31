@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-24T11:43:04.861484Z"
+exclude-newer = "2026-12-24T12:06:02.575224Z"
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
@@ -1085,7 +1085,7 @@ wheels = [
 
 [[package]]
 name = "image-encoding"
-version = "0.6.1"
+version = "0.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "array-type" },
