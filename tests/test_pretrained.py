@@ -5,8 +5,9 @@ import numpy as np
 import pytest
 import torch
 from array_type import Float32Array
+from file_downloader import RemoteFile
 from inference_engine import Device, RuntimeSettings
-from model_downloader import HubSnapshot, ModelDownloader
+from model_downloader import HubSnapshot, ModelDownloader, ModelWeights
 from model_loader import StateDictLoader
 from PIL import Image
 from reid_reference import osnet_ain
@@ -24,8 +25,9 @@ def test_dinov2_head_is_the_pooler_output() -> None:
         ENCODER_PRESETS.load("dino/v2_small"), execution=RuntimeSettings(device=Device.CPU)
     )
     images: list[Image.Image] = random_images((320, 240))
-    snapshot: HubSnapshot | None = settings.backend.checkpoint_loader.WEIGHTS.get(settings.weights.name).snapshot
-    assert snapshot is not None
+    weights: ModelWeights = settings.backend.checkpoint_loader.WEIGHTS.get(settings.weights.name)
+    snapshot: tuple[RemoteFile, ...] | HubSnapshot = weights.files
+    assert isinstance(snapshot, HubSnapshot)
     processor: BaseImageProcessor = cast(
         BaseImageProcessor, AutoImageProcessor.from_pretrained(snapshot.repository_id, revision=snapshot.revision)
     )
@@ -66,7 +68,7 @@ def test_osnet_ain_weights_fit_the_reference() -> None:
     images: list[Image.Image] = random_images((60, 150), (128, 256))
     reference: torch.nn.Module = osnet_ain()
     state: dict[str, torch.Tensor] = StateDictLoader(is_legacy_format_allowed=True).load(
-        ModelDownloader().resolve(OSNET_AIN_WEIGHTS, settings.weights).path
+        ModelDownloader().resolve(OSNET_AIN_WEIGHTS, settings.weights).weights_path
     )
     # The published classifier tells the identities of MSMT17 apart, the reference a few; neither is evaluated.
     reference.load_state_dict(

@@ -7,6 +7,19 @@ the API.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+### Changed
+
+- ModelDownloader 0.8.0 is needed, whose declaration of weights is not compatible with earlier versions.
+
+## [0.6.1] - 2026-12-29
+
+### Fixed
+
+- `encode_images` and `encode_tensors` read each image of a sequence that loads them on access once. 0.6.0 read them four
+  times and twice.
+
 ## [0.6.0] - 2026-12-29
 
 ### Changed

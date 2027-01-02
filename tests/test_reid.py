@@ -154,9 +154,7 @@ def test_reads_the_format_before_pytorch_1_6_of_pinned_weights_only(
     pinned: ModelWeights = OSNET_AIN_WEIGHTS.get("osnet-ain-x1.0-msmt17")
 
     def resolve(*_: object, **__: object) -> DownloadedModel:
-        return DownloadedModel(
-            path=path, companion_paths=(), directory=tmp_path, weights=pinned, license=pinned.license
-        )
+        return DownloadedModel(weights_path=path, additional_file_paths=(), directory=tmp_path, license=pinned.license)
 
     torch.save(state, path, _use_new_zipfile_serialization=False)
     with pytest.raises(pickle.UnpicklingError):

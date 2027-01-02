@@ -25,8 +25,8 @@ class StateDictCheckpointLoader(CheckpointLoader):
         cls, weights: WeightsSettings, features: FeatureSettings, model_downloader: ModelDownloader
     ) -> tuple[ImageModel, BaseImageProcessor, TextModel | None]:
         model: DownloadedModel = model_downloader.resolve(cls.WEIGHTS, weights)
-        loader: StateDictLoader = StateDictLoader(is_legacy_format_allowed=model.weights is not None)
-        return cls._load(loader.load(model.path), cls.layout(features))
+        loader: StateDictLoader = StateDictLoader(is_legacy_format_allowed=weights.name in cls.WEIGHTS)
+        return cls._load(loader.load(model.weights_path), cls.layout(features))
 
     @classmethod
     @abstractmethod

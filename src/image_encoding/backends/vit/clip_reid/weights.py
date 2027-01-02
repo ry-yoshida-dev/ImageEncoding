@@ -13,11 +13,13 @@ CLIP_REID_WEIGHTS: ModelCatalog = ModelCatalog(
     (
         ModelWeights(
             name="clip-reid-vit-b16-msmt17",
-            file=RemoteFile(
-                filename="MSMT17_clipreid_ViT-B-16_60.pth",
-                sources=(GoogleDriveSource("1BVaZo93kOksYLjFNH3Gf7JxIbPlWSkcO"),),
-                sha256="9974ef57c418e8c88e59581f66f3f53fbe02f879311f7438009f84fd150b1c63",
-                size_bytes=511251513,
+            files=(
+                RemoteFile(
+                    filename="MSMT17_clipreid_ViT-B-16_60.pth",
+                    sources=(GoogleDriveSource("1BVaZo93kOksYLjFNH3Gf7JxIbPlWSkcO"),),
+                    sha256="9974ef57c418e8c88e59581f66f3f53fbe02f879311f7438009f84fd150b1c63",
+                    size_bytes=511251513,
+                ),
             ),
             weight_format=WeightFormat.PICKLE,
             weights_license=License.MIT,
